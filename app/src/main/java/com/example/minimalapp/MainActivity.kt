@@ -1,6 +1,7 @@
 package com.example.minimalapp
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.InputMethodManager
@@ -8,6 +9,7 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
@@ -22,12 +24,12 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-    // Vistas de la Home
+    // vistas de Home
     private lateinit var tvHour: TextView
     private lateinit var tvDate: TextView
     private lateinit var etSearchHome: EditText
 
-    // Vistas de la Busqueda
+    // vistas de la busqueda
     private lateinit var etSearchTop: EditText
     private lateinit var rview: RecyclerView
 
@@ -35,7 +37,7 @@ class MainActivity : AppCompatActivity() {
     private var allApps = listOf<AppInfo>()
     private lateinit var onBackPressedCallback: OnBackPressedCallback
 
-    // Variable para controlar el estado de la UI
+    // variable para controlar el estado de la UI
     private var isSearchViewVisible = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,34 +45,34 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // Inicializar vistas
+        // inicializar vistas
         initViews()
 
-        // Configurar listeners
+        // configurar listeners
         setupListeners()
 
         setupOnBackPressedHandler()
 
-        // Actualizar hora y fecha
+        // actualizar hora y fecha
         startClock()
 
-        // Cargar la lista de aplicaciones
+        // cargar la lista de aplicaciones
         loadInstalledApps()
     }
 
     private fun initViews() {
-        // Vistas Home
+        // vistas Home
         tvHour = findViewById(R.id.tvHour)
         tvDate = findViewById(R.id.tvDate)
         etSearchHome = findViewById(R.id.etSearchHome)
 
-        // Vistas Búsqueda
+        // vistas busqueda
         etSearchTop = findViewById(R.id.etSearchTop)
         rview = findViewById(R.id.rview)
     }
 
     private fun setupListeners() {
-        // Listener para mostrar la vista de busqueda
+        // listener para mostrar la vista de busqueda
         etSearchHome.setOnClickListener {
             toggleSearchView(true)
         }
@@ -82,13 +84,13 @@ class MainActivity : AppCompatActivity() {
 
             val resultCount = appsAdapter.getFilteredItemCount()
 
-            // Si hay exactamente 1 resultado Y el usuario ha escrito
+            // si hay exactamente 1 resultado Y el usuario ha escrito
             if (resultCount == 1 && query.isNotEmpty()) {
                 // Obtenemos esa única app
                 appsAdapter.getFirstFilteredItem()?.let { appToLaunch ->
-                    // La lanzamos usando la función que ya teniamos
+                    // lanzamos usando la función que ya teniamos
                     launchApp(appToLaunch)
-                    // Ocultamos la vista de buscar para volver a la home
+                    // ocultamos la vista de buscar para volver a home
                     toggleSearchView(false)
                 }
             }
@@ -104,7 +106,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             while (true) {
                 updateTime()
-                delay(60000) // Actualiza cada minuto
+                delay(60000) // actualizar cada minuto
             }
         }
     }
@@ -148,10 +150,9 @@ class MainActivity : AppCompatActivity() {
     private fun toggleSearchView(show: Boolean) {
 
         isSearchViewVisible = show
-        onBackPressedCallback.isEnabled = show
 
         if (show) {
-            // Mostrar vista de busqueda
+            // mostrar vista de busqueda
             tvHour.visibility = View.GONE
             tvDate.visibility = View.GONE
             etSearchHome.visibility = View.GONE
@@ -159,11 +160,11 @@ class MainActivity : AppCompatActivity() {
             etSearchTop.visibility = View.VISIBLE
             rview.visibility = View.VISIBLE
 
-            // Poner el foco y mostrar teclado
+            // poner el foco y mostrar teclado
             etSearchTop.requestFocus()
             showKeyboard(etSearchTop)
         } else {
-            // Mostrar vista home
+            // mostrar vista home
             tvHour.visibility = View.VISIBLE
             tvDate.visibility = View.VISIBLE
             etSearchHome.visibility = View.VISIBLE
@@ -171,7 +172,7 @@ class MainActivity : AppCompatActivity() {
             etSearchTop.visibility = View.GONE
             rview.visibility = View.GONE
 
-            // Limpiar busqueda y esconder teclado
+            // limpiar busqueda y esconder teclado
             etSearchTop.text.clear()
             hideKeyboard(etSearchTop)
         }
@@ -187,17 +188,22 @@ class MainActivity : AppCompatActivity() {
         imm.hideSoftInputFromWindow(view.windowToken, 0)
     }
 
-    // Controlar el botón "Atras"
+    // Controlar el botón atras en home
     private fun setupOnBackPressedHandler() {
-        onBackPressedCallback = object : OnBackPressedCallback(false) {
+        onBackPressedCallback = object : OnBackPressedCallback(true) {
+            @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
             override fun handleOnBackPressed() {
-                // Esta funcion solo será llamada si el callback está habilitado
-                // Nuestra logica es que solo estará habilitado si la busqueda está visible
-                // Por lo tanto, la única acción posible es volver a la home
-                toggleSearchView(false)
+                if (isSearchViewVisible) {
+                    // Si la busqueda está visible, la ocultamos (con la animación de fade)
+                    toggleSearchView(false)
+                } else {
+                    // si estamos en home
+                    //Le decimos a la actividad que no use ninguna animación para la transición pendiente
+                    overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+                }
             }
         }
-        // Añade el callback al dispatcher
+        // añade el callback al dispatcher
         onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
     }
 }

@@ -9,12 +9,12 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 
 class AppsAdapter(
-    // La lista original de todas las apps. Nunca cambia.
+    // lista original de todas las apps
     private val allApps: List<AppInfo>,
     private val clickListener: (AppInfo) -> Unit
 ) : RecyclerView.Adapter<AppsAdapter.AppViewHolder>() {
 
-    // La lista que se muestra actualmente en la pantalla. Esta lista SÍ cambia con el filtrado.
+    // lista que se muestra actualmente en la pantalla
     private var filteredApps: MutableList<AppInfo> = allApps.toMutableList()
 
     // --- ViewHolder no cambia ---
@@ -35,12 +35,8 @@ class AppsAdapter(
 
     override fun getItemCount(): Int = filteredApps.size
 
-    /**
-     *  NUEVA FUNCIÓN DE FILTRADO MEJORADA
-     *  Esta función ahora usa DiffUtil para actualizar la lista de forma eficiente.
-     */
     fun filter(query: String) {
-        // Creamos una nueva lista con los resultados del filtro
+        // crea una nueva lista con los resultados del filtro
         val newFilteredList = if (query.isEmpty()) {
             allApps
         } else {
@@ -49,23 +45,18 @@ class AppsAdapter(
             }
         }
 
-        // Usamos DiffUtil para calcular las diferencias entre la lista antigua y la nueva
+        // DiffUtil para calcular las diferencias entre la lista antigua y la nueva
         val diffCallback = AppDiffCallback(this.filteredApps, newFilteredList)
         val diffResult = DiffUtil.calculateDiff(diffCallback)
 
-        // Actualizamos la lista interna del adaptador
+        // actualiza la lista interna del adaptador
         this.filteredApps.clear()
         this.filteredApps.addAll(newFilteredList)
 
-        // Aplicamos los cambios al RecyclerView. Esto animará las inserciones/eliminaciones.
-        // ¡Esto reemplaza a notifyDataSetChanged()!
+        // aplica los cambios al RecyclerView, esto animara las inserciones/eliminaciones
         diffResult.dispatchUpdatesTo(this)
     }
 
-    /**
-     *  NUEVAS FUNCIONES PARA LA LÓGICA DE AUTO-LANZAMIENTO
-     *  Estas funciones permiten a MainActivity obtener información sobre la lista filtrada.
-     */
     fun getFilteredItemCount(): Int {
         return filteredApps.size
     }
@@ -74,10 +65,7 @@ class AppsAdapter(
         return filteredApps.firstOrNull()
     }
 
-    /**
-     *  CLASE INTERNA PARA DiffUtil
-     *  Esta clase le dice a DiffUtil cómo comparar los elementos de nuestra lista de apps.
-     */
+    //Clase para diffUtil
     private class AppDiffCallback(
         private val oldList: List<AppInfo>,
         private val newList: List<AppInfo>

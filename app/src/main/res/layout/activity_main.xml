@@ -8,13 +8,13 @@
     android:background="#000000"
     tools:context=".MainActivity">
 
-    <!-- === GRUPO VISTA HOME (INICIALMENTE VISIBLE) === -->
+    <!-- === GRUPO VISTA HOME  === -->
 
     <TextView
         android:id="@+id/tvHour"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="68dp"
+        android:layout_marginTop="80dp"
         android:fontFamily="@font/nfpixels_regular"
         android:text="22:30"
         android:textColor="#FFFFFF"
@@ -37,7 +37,7 @@
         app:layout_constraintStart_toStartOf="@+id/tvHour"
         app:layout_constraintTop_toBottomOf="@+id/tvHour" />
 
-    <!-- Search bar de la HOME. Lo he simplificado. No necesita ImageView detrás. -->
+    <!-- search bar de HOME -->
     <EditText
         android:id="@+id/etSearchHome"
         android:layout_width="0dp"
@@ -63,7 +63,7 @@
         app:layout_constraintTop_toBottomOf="@+id/tvDate" />
 
 
-    <!-- === GRUPO VISTA BÚSQUEDA (INICIALMENTE OCULTO) === -->
+    <!-- === GRUPO VISTA BUSQUEDA === -->
 
     <EditText
         android:id="@+id/etSearchTop"
