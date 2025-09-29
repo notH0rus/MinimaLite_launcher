@@ -19,6 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MinimalApp"
+rootProject.name = "MinimaLite_launcher"
 include(":app")
- 
