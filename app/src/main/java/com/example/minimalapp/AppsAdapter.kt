@@ -7,6 +7,12 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AppsAdapter(
     // lista original de todas las apps
@@ -15,8 +21,10 @@ class AppsAdapter(
 ) : RecyclerView.Adapter<AppsAdapter.AppViewHolder>() {
 
     // lista que se muestra actualmente en la pantalla
-    private var filteredApps: MutableList<AppInfo> = allApps.toMutableList()
 
+    private val adapterScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private var filterjob: Job? = null
+    private var filteredApps: MutableList<AppInfo> = allApps.toMutableList()
     // --- ViewHolder no cambia ---
     class AppViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val appLabel: TextView = itemView.findViewById(R.id.app_label)
@@ -35,34 +43,29 @@ class AppsAdapter(
 
     override fun getItemCount(): Int = filteredApps.size
 
-    fun filter(query: String) {
-        // crea una nueva lista con los resultados del filtro
-        val newFilteredList = if (query.isEmpty()) {
-            allApps
-        } else {
-            allApps.filter {
-                it.label.contains(query, ignoreCase = true)
+    fun filter(query: String, onFilterComplete: (List<AppInfo>) -> Unit) {
+        filterjob?.cancel()
+
+        filterjob = adapterScope.launch {
+            val oldList = ArrayList(filteredApps)
+            val newFilteredList = if (query.isEmpty()){
+                allApps
+            } else {
+                allApps.filter {
+                    it.label.contains(query, ignoreCase = true)
+                }
+            }
+
+            val diffCallback = AppDiffCallback(oldList, newFilteredList)
+            val diffResult = DiffUtil.calculateDiff(diffCallback)
+
+            withContext(Dispatchers.Main){
+                filteredApps.clear()
+                filteredApps.addAll(newFilteredList)
+                diffResult.dispatchUpdatesTo(this@AppsAdapter)
+                onFilterComplete(newFilteredList)
             }
         }
-
-        // DiffUtil para calcular las diferencias entre la lista antigua y la nueva
-        val diffCallback = AppDiffCallback(this.filteredApps, newFilteredList)
-        val diffResult = DiffUtil.calculateDiff(diffCallback)
-
-        // actualiza la lista interna del adaptador
-        this.filteredApps.clear()
-        this.filteredApps.addAll(newFilteredList)
-
-        // aplica los cambios al RecyclerView, esto animara las inserciones/eliminaciones
-        diffResult.dispatchUpdatesTo(this)
-    }
-
-    fun getFilteredItemCount(): Int {
-        return filteredApps.size
-    }
-
-    fun getFirstFilteredItem(): AppInfo? {
-        return filteredApps.firstOrNull()
     }
 
     //Clase para diffUtil

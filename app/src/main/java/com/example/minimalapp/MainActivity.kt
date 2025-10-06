@@ -59,7 +59,15 @@ class MainActivity : AppCompatActivity() {
         // cargar la lista de aplicaciones
         loadInstalledApps()
     }
-
+    override fun onResume() {
+        super.onResume()
+        updateTime()
+        // Si la app vuelve a primer plano y la vista de búsqueda estaba visible,
+        // la cerramos para volver siempre al estado inicial.
+        if (isSearchViewVisible) {
+            toggleSearchView(false)
+        }
+    }
     private fun initViews() {
         // vistas Home
         tvHour = findViewById(R.id.tvHour)
@@ -72,25 +80,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        // listener para mostrar la vista de busqueda
         etSearchHome.setOnClickListener {
             toggleSearchView(true)
         }
 
         etSearchTop.addTextChangedListener { text ->
-
             val query = text.toString()
-            appsAdapter.filter(query)
 
-            val resultCount = appsAdapter.getFilteredItemCount()
+            // Llamamos a filter y le pasamos un bloque de código (lambda)
+            // que se ejecutará CUANDO el filtro termine.
+            appsAdapter.filter(query) { filteredList ->
+                // Este código se ejecuta en el momento correcto,
+                // después de que el filtro asíncrono haya terminado.
 
-            // si hay exactamente 1 resultado Y el usuario ha escrito
-            if (resultCount == 1 && query.isNotEmpty()) {
-                // Obtenemos esa única app
-                appsAdapter.getFirstFilteredItem()?.let { appToLaunch ->
-                    // lanzamos usando la función que ya teniamos
+                // si hay exactamente 1 resultado Y el usuario ha escrito algo...
+                if (filteredList.size == 1 && query.isNotEmpty()) {
+                    // Obtenemos esa única app directamente de la lista que nos pasaron.
+                    val appToLaunch = filteredList.first()
                     launchApp(appToLaunch)
-                    // ocultamos la vista de buscar para volver a home
                     toggleSearchView(false)
                 }
             }
