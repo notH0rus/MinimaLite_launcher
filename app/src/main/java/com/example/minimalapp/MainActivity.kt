@@ -80,7 +80,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        // ... (sin cambios)
         etSearchHome.setOnClickListener { toggleSearchView(true) }
         etSearchTop.addTextChangedListener { text ->
             val query = text.toString()
@@ -111,9 +110,8 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
     }
 
-    @SuppressLint("ClickableViewAccessibility") // CORRECCIÓN: Suprimimos la advertencia de accesibilidad
+    @SuppressLint("ClickableViewAccessibility")
     private fun setupGestureDetection() {
-        // CORRECCIÓN: Inicializamos la clase estándar GestureDetector
         gestureDetector = GestureDetector(this, MyGestureListener())
 
         val mainView = findViewById<View>(R.id.main)
@@ -147,10 +145,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-
-    // ... (toggleSearchView, startClock, updateTime, launchApp, openCamera, openPhoneApp, showKeyboard, hideKeyboard...)
-    // ... (Para brevedad, no repito todas las funciones que no cambiaron)
-
     private fun toggleSearchView(show: Boolean) {
         if (isSearchViewVisible == show) return
 

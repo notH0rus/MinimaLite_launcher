@@ -10,7 +10,7 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.*
 
 class AppsAdapter(
-    private var allApps: List<AppInfo>, // CORRECCIÓN: Cambiado de 'val' a 'var'
+    private var allApps: List<AppInfo>,
     private val clickListener: (AppInfo) -> Unit
 ) : RecyclerView.Adapter<AppsAdapter.AppViewHolder>() {
 
@@ -53,13 +53,11 @@ class AppsAdapter(
             }
         }
     }
-
-    // CORRECCIÓN: La función 'updateApps' que faltaba ha sido añadida.
     fun updateApps(newApps: List<AppInfo>) {
         this.allApps = newApps
         // Llama a filter con una query vacía para popular la lista inicial
-        // con la nueva lista completa.
-        filter("") { /* No se necesita acción en el callback aquí */ }
+        // con la nueva lista completa
+        filter("") {}
     }
 
     private class AppDiffCallback(
