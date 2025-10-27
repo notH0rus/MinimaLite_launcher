@@ -7,25 +7,17 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 
 class AppsAdapter(
-    // lista original de todas las apps
-    private val allApps: List<AppInfo>,
+    private var allApps: List<AppInfo>, // CORRECCIÓN: Cambiado de 'val' a 'var'
     private val clickListener: (AppInfo) -> Unit
 ) : RecyclerView.Adapter<AppsAdapter.AppViewHolder>() {
 
-    // lista que se muestra actualmente en la pantalla
-
-    private val adapterScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    private var filterjob: Job? = null
     private var filteredApps: MutableList<AppInfo> = allApps.toMutableList()
-    // --- ViewHolder no cambia ---
+    private val adapterScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private var filterJob: Job? = null
+
     class AppViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val appLabel: TextView = itemView.findViewById(R.id.app_label)
     }
@@ -44,22 +36,16 @@ class AppsAdapter(
     override fun getItemCount(): Int = filteredApps.size
 
     fun filter(query: String, onFilterComplete: (List<AppInfo>) -> Unit) {
-        filterjob?.cancel()
-
-        filterjob = adapterScope.launch {
+        filterJob?.cancel()
+        filterJob = adapterScope.launch {
             val oldList = ArrayList(filteredApps)
-            val newFilteredList = if (query.isEmpty()){
+            val newFilteredList = if (query.isEmpty()) {
                 allApps
             } else {
-                allApps.filter {
-                    it.label.contains(query, ignoreCase = true)
-                }
+                allApps.filter { it.label.contains(query, ignoreCase = true) }
             }
-
-            val diffCallback = AppDiffCallback(oldList, newFilteredList)
-            val diffResult = DiffUtil.calculateDiff(diffCallback)
-
-            withContext(Dispatchers.Main){
+            val diffResult = DiffUtil.calculateDiff(AppDiffCallback(oldList, newFilteredList))
+            withContext(Dispatchers.Main) {
                 filteredApps.clear()
                 filteredApps.addAll(newFilteredList)
                 diffResult.dispatchUpdatesTo(this@AppsAdapter)
@@ -68,21 +54,23 @@ class AppsAdapter(
         }
     }
 
-    //Clase para diffUtil
+    // CORRECCIÓN: La función 'updateApps' que faltaba ha sido añadida.
+    fun updateApps(newApps: List<AppInfo>) {
+        this.allApps = newApps
+        // Llama a filter con una query vacía para popular la lista inicial
+        // con la nueva lista completa.
+        filter("") { /* No se necesita acción en el callback aquí */ }
+    }
+
     private class AppDiffCallback(
         private val oldList: List<AppInfo>,
         private val newList: List<AppInfo>
     ) : DiffUtil.Callback() {
-
         override fun getOldListSize(): Int = oldList.size
         override fun getNewListSize(): Int = newList.size
-
-        // Comprueba si dos elementos son la "misma" entidad (usamos packageName como ID único)
         override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
             return oldList[oldItemPosition].packageName == newList[newItemPosition].packageName
         }
-
-        // Comprueba si el contenido de un elemento ha cambiado (el nombre podría cambiar, aunque es raro)
         override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
             return oldList[oldItemPosition] == newList[newItemPosition]
         }
