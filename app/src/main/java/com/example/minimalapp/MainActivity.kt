@@ -2,6 +2,7 @@ package com.example.minimalapp
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -25,6 +26,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.*
+import android.content.BroadcastReceiver
+import android.content.Context
 
 class MainActivity : AppCompatActivity(), AppItemActionListener {
 
@@ -43,6 +46,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener {
     // Componentes de Android
     private lateinit var onBackPressedCallback: OnBackPressedCallback
     private lateinit var gestureDetector: GestureDetector
+    private lateinit var appUpdateReceiver: AppUpdateReceiver
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -64,6 +68,26 @@ class MainActivity : AppCompatActivity(), AppItemActionListener {
         if (isSearchViewVisible) {
             toggleSearchView(false)
         }
+    }
+    override fun onStart() {
+        super.onStart()
+        // Preparamos el receiver y el filtro de intenciones
+        appUpdateReceiver = AppUpdateReceiver()
+        val intentFilter = IntentFilter().apply {
+            // escucha paquetes añadidos y eliminados
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            // se especifica el "data scheme"
+            addDataScheme("package")
+        }
+        // se registra el receiver para que empiece a escuchar
+        registerReceiver(appUpdateReceiver, intentFilter)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // desregistramos el receiver para evitar fugas de memoria
+        unregisterReceiver(appUpdateReceiver)
     }
 
     private fun initViews() {
@@ -137,6 +161,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener {
             withContext(Dispatchers.Main) {
                 allApps = apps
                 appsAdapter.updateApps(allApps)
+                appsAdapter.collapseExpandedItem()
             }
         }
     }
@@ -265,5 +290,12 @@ class MainActivity : AppCompatActivity(), AppItemActionListener {
         private fun onSwipeDown() { if (!isSearchViewVisible) toggleSearchView(true) }
         private fun onSwipeLeft() { openCamera() }
         private fun onSwipeRight() { openPhoneApp() }
+    }
+    //Clase para actualizar apps
+    private inner class AppUpdateReceiver : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            // cuando se recibe un anuncio de que alguna app se instalo o desinstalo
+            loadInstalledApps()
+        }
     }
 }
