@@ -4,22 +4,37 @@ package com.example.minimalapp
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ViewFlipper
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.*
 
+interface AppItemActionListener {
+    fun onAppInfoClicked(app: AppInfo)
+    fun onUninstallClicked(app: AppInfo)
+}
+
 class AppsAdapter(
     private var allApps: List<AppInfo>,
-    private val clickListener: (AppInfo) -> Unit
+    private val actionListener: AppItemActionListener // <-- Nuevo parámetro
 ) : RecyclerView.Adapter<AppsAdapter.AppViewHolder>() {
 
     private var filteredApps: MutableList<AppInfo> = allApps.toMutableList()
     private val adapterScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var filterJob: Job? = null
 
+    // Variable para saber qué item está mostrando el menú
+    private var expandedItemPosition: Int = -1
+
+    // ViewHolder actualizado para incluir los nuevos elementos
     class AppViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        val viewFlipper: ViewFlipper = itemView.findViewById(R.id.view_flipper)
         val appLabel: TextView = itemView.findViewById(R.id.app_label)
+        val backButton: LinearLayout = itemView.findViewById(R.id.back_button)
+        val uninstallButton: LinearLayout = itemView.findViewById(R.id.uninstall_button)
+        val infoButton: LinearLayout = itemView.findViewById(R.id.info_button)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppViewHolder {
@@ -30,7 +45,58 @@ class AppsAdapter(
     override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
         val app = filteredApps[position]
         holder.appLabel.text = app.label
-        holder.itemView.setOnClickListener { clickListener(app) }
+
+        // Lógica para mostrar la cara correcta del ViewFlipper
+        if (position == expandedItemPosition) {
+            holder.viewFlipper.displayedChild = 1 // Muestra el menú
+        } else {
+            holder.viewFlipper.displayedChild = 0 // Muestra la vista normal
+        }
+
+        // Listener para el long press
+        holder.itemView.setOnLongClickListener {
+            // CORRECCIÓN: Usamos bindingAdapterPosition para obtener la posición de forma segura.
+            val position = holder.bindingAdapterPosition
+
+            // CORRECCIÓN: Añadimos una comprobación para asegurarnos de que la posición es válida.
+            if (position != RecyclerView.NO_POSITION) {
+                val previousExpandedPosition = expandedItemPosition
+                if (expandedItemPosition == position) {
+                    // Si ya está expandido, lo colapsamos
+                    expandedItemPosition = -1
+                } else {
+                    // Si no, expandimos este
+                    expandedItemPosition = position
+                }
+
+                // Notificamos los cambios para que se redibujen
+                if (previousExpandedPosition != -1) {
+                    notifyItemChanged(previousExpandedPosition)
+                }
+                notifyItemChanged(expandedItemPosition)
+            }
+            true // Devolvemos 'true' para indicar que hemos manejado el evento.
+        }
+
+        // Listeners para los botones del menú
+        holder.uninstallButton.setOnClickListener {
+            actionListener.onUninstallClicked(app)
+            collapseExpandedItem() // Colapsa el menú después de la acción
+        }
+        holder.infoButton.setOnClickListener {
+            actionListener.onAppInfoClicked(app)
+            collapseExpandedItem() // Colapsa el menú después de la acción
+        }
+        holder.backButton.setOnClickListener {
+            collapseExpandedItem() // Simplemente llama a la función para cerrar el menú
+        }
+    }
+    fun collapseExpandedItem() {
+        if (expandedItemPosition != -1) {
+            val positionToCollapse = expandedItemPosition
+            expandedItemPosition = -1
+            notifyItemChanged(positionToCollapse)
+        }
     }
 
     override fun getItemCount(): Int = filteredApps.size
@@ -53,11 +119,10 @@ class AppsAdapter(
             }
         }
     }
+
     fun updateApps(newApps: List<AppInfo>) {
         this.allApps = newApps
-        // Llama a filter con una query vacía para popular la lista inicial
-        // con la nueva lista completa
-        filter("") {}
+        filter("") { /* No se necesita acción en el callback aquí */ }
     }
 
     private class AppDiffCallback(

@@ -2,8 +2,11 @@ package com.example.minimalapp
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
@@ -23,8 +26,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.*
+import android.content.BroadcastReceiver
+import android.content.Context
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), AppItemActionListener {
 
     // Vistas
     private lateinit var tvHour: TextView
@@ -40,7 +45,8 @@ class MainActivity : AppCompatActivity() {
 
     // Componentes de Android
     private lateinit var onBackPressedCallback: OnBackPressedCallback
-    private lateinit var gestureDetector: GestureDetector // CORRECCIÓN: Usamos la clase estándar, no la 'Compat'
+    private lateinit var gestureDetector: GestureDetector
+    private lateinit var appUpdateReceiver: AppUpdateReceiver
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -63,9 +69,28 @@ class MainActivity : AppCompatActivity() {
             toggleSearchView(false)
         }
     }
+    override fun onStart() {
+        super.onStart()
+        // Preparamos el receiver y el filtro de intenciones
+        appUpdateReceiver = AppUpdateReceiver()
+        val intentFilter = IntentFilter().apply {
+            // escucha paquetes añadidos y eliminados
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            // se especifica el "data scheme"
+            addDataScheme("package")
+        }
+        // se registra el receiver para que empiece a escuchar
+        registerReceiver(appUpdateReceiver, intentFilter)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // desregistramos el receiver para evitar fugas de memoria
+        unregisterReceiver(appUpdateReceiver)
+    }
 
     private fun initViews() {
-        // ... (sin cambios)
         tvHour = findViewById(R.id.tvHour)
         tvDate = findViewById(R.id.tvDate)
         etSearchHome = findViewById(R.id.etSearchHome)
@@ -74,7 +99,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupRecyclerView() {
-        appsAdapter = AppsAdapter(emptyList()) { app -> launchApp(app) }
+        appsAdapter = AppsAdapter(emptyList(), this)
         rview.layoutManager = LinearLayoutManager(this)
         rview.adapter = appsAdapter
     }
@@ -113,9 +138,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("ClickableViewAccessibility")
     private fun setupGestureDetection() {
         gestureDetector = GestureDetector(this, MyGestureListener())
-
         val mainView = findViewById<View>(R.id.main)
-
         mainView.setOnTouchListener { _, event ->
             if (!isSearchViewVisible) {
                 return@setOnTouchListener gestureDetector.onTouchEvent(event)
@@ -124,45 +147,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // --- (El resto de las funciones como loadInstalledApps, toggleSearchView, etc., no necesitan cambios) ---
-    // ...
     private fun loadInstalledApps() {
         lifecycleScope.launch(Dispatchers.IO) {
             val pm = packageManager
             val intent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
             val resolveInfos = pm.queryIntentActivities(intent, 0)
-
             val apps = resolveInfos.map { resolveInfo ->
                 AppInfo(
                     label = resolveInfo.loadLabel(pm).toString(),
                     packageName = resolveInfo.activityInfo.packageName
                 )
             }.sortedBy { it.label.lowercase(Locale.ROOT) }
-
             withContext(Dispatchers.Main) {
                 allApps = apps
-                appsAdapter.updateApps(allApps) // Ahora esta llamada funciona
+                appsAdapter.updateApps(allApps)
+                appsAdapter.collapseExpandedItem()
             }
         }
     }
+
     private fun toggleSearchView(show: Boolean) {
         if (isSearchViewVisible == show) return
-
+        if (!show) {
+            appsAdapter.collapseExpandedItem()
+        }
         isSearchViewVisible = show
         val animationDuration = 200L
-
         if (show) {
             etSearchHome.animate().alpha(0f).setDuration(animationDuration).withEndAction { etSearchHome.visibility = View.GONE }.start()
             tvHour.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvHour.visibility = View.GONE }.start()
             tvDate.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvDate.visibility = View.GONE }.start()
-
             etSearchTop.alpha = 0f
             rview.alpha = 0f
             etSearchTop.visibility = View.VISIBLE
             rview.visibility = View.VISIBLE
             etSearchTop.animate().alpha(1f).setDuration(animationDuration).start()
             rview.animate().alpha(1f).setDuration(animationDuration).start()
-
             etSearchTop.requestFocus()
             showKeyboard(etSearchTop)
         } else {
@@ -172,7 +192,6 @@ class MainActivity : AppCompatActivity() {
                 etSearchTop.text.clear()
             }.start()
             rview.animate().alpha(0f).setDuration(animationDuration).withEndAction { rview.visibility = View.GONE }.start()
-
             etSearchHome.alpha = 0f
             tvHour.alpha = 0f
             tvDate.alpha = 0f
@@ -234,28 +253,33 @@ class MainActivity : AppCompatActivity() {
         imm.hideSoftInputFromWindow(view.windowToken, 0)
     }
 
+    override fun onAppInfoClicked(app: AppInfo) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        intent.data = Uri.fromParts("package", app.packageName, null)
+        startActivity(intent)
+    }
+
+    override fun onUninstallClicked(app: AppInfo) {
+        val intent = Intent(Intent.ACTION_DELETE)
+        intent.data = Uri.fromParts("package", app.packageName, null)
+        startActivity(intent)
+    }
+
     // Clase interna para gestos
     private inner class MyGestureListener : GestureDetector.SimpleOnGestureListener() {
         private val swipeThreshold = 100
         private val swipeVelocityThreshold = 100
-
         override fun onDown(e: MotionEvent): Boolean = true
-
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-            // Comprobación de seguridad ya que e1 puede ser nulo.
             if (e1 == null) return false
-
             val diffX = e2.x - e1.x
             val diffY = e2.y - e1.y
-
             if (kotlin.math.abs(diffX) > kotlin.math.abs(diffY)) {
-                // Gesto Horizontal
                 if (kotlin.math.abs(diffX) > swipeThreshold && kotlin.math.abs(velocityX) > swipeVelocityThreshold) {
                     if (diffX > 0) onSwipeRight() else onSwipeLeft()
                     return true
                 }
             } else {
-                // Gesto Vertical
                 if (kotlin.math.abs(diffY) > swipeThreshold && kotlin.math.abs(velocityY) > swipeVelocityThreshold) {
                     if (diffY < 0) onSwipeDown()
                     return true
@@ -266,5 +290,12 @@ class MainActivity : AppCompatActivity() {
         private fun onSwipeDown() { if (!isSearchViewVisible) toggleSearchView(true) }
         private fun onSwipeLeft() { openCamera() }
         private fun onSwipeRight() { openPhoneApp() }
+    }
+    //Clase para actualizar apps
+    private inner class AppUpdateReceiver : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            // cuando se recibe un anuncio de que alguna app se instalo o desinstalo
+            loadInstalledApps()
+        }
     }
 }

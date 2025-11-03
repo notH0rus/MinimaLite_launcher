@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">MinimaLite</string>
+    <string name="uninstall">Uninstall</string>
+    <string name="information">Information</string>
+    <string name="uninstall_icon_description">Icono de desinstalar</string>
+    <string name="info_icon_description">Icono de información de la aplicación</string>
+    <string name="back">Back</string>
+    <string name="back_icon_description">Icono de volver</string>
 </resources>
