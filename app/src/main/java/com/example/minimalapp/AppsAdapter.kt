@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.*
 
 interface AppItemActionListener {
+    fun onAppClicked(app: AppInfo)
     fun onAppInfoClicked(app: AppInfo)
     fun onUninstallClicked(app: AppInfo)
 }
@@ -53,42 +54,49 @@ class AppsAdapter(
             holder.viewFlipper.displayedChild = 0 // Muestra la vista normal
         }
 
+        // --- CORRECCIÓN: AÑADIR EL CLICK LISTENER PARA ABRIR LA APP ---
+        holder.appLabel.setOnClickListener {
+            // Solo lanzamos la app si no hay un menú expandido en OTRA fila.
+            // Si el usuario toca una fila mientras otra tiene un menú, cerramos ese menú.
+            if (expandedItemPosition != -1 && expandedItemPosition != holder.bindingAdapterPosition) {
+                collapseExpandedItem()
+            } else {
+                // Si no hay menú abierto o es esta misma fila, lanzamos la app.
+                actionListener.onAppClicked(app)
+            }
+        }
+
         // Listener para el long press
         holder.itemView.setOnLongClickListener {
-            // CORRECCIÓN: Usamos bindingAdapterPosition para obtener la posición de forma segura.
-            val position = holder.bindingAdapterPosition
-
-            // CORRECCIÓN: Añadimos una comprobación para asegurarnos de que la posición es válida.
-            if (position != RecyclerView.NO_POSITION) {
+            val currentPosition = holder.bindingAdapterPosition
+            if (currentPosition != RecyclerView.NO_POSITION) {
                 val previousExpandedPosition = expandedItemPosition
-                if (expandedItemPosition == position) {
-                    // Si ya está expandido, lo colapsamos
+                if (expandedItemPosition == currentPosition) {
                     expandedItemPosition = -1
                 } else {
-                    // Si no, expandimos este
-                    expandedItemPosition = position
+                    collapseExpandedItem() // Cierra cualquier otro menú antes de abrir uno nuevo
+                    expandedItemPosition = currentPosition
                 }
 
-                // Notificamos los cambios para que se redibujen
                 if (previousExpandedPosition != -1) {
                     notifyItemChanged(previousExpandedPosition)
                 }
                 notifyItemChanged(expandedItemPosition)
             }
-            true // Devolvemos 'true' para indicar que hemos manejado el evento.
+            true
         }
 
-        // Listeners para los botones del menú
+        // Listeners para los botones del menú (no cambian)
         holder.uninstallButton.setOnClickListener {
             actionListener.onUninstallClicked(app)
-            collapseExpandedItem() // Colapsa el menú después de la acción
+            collapseExpandedItem()
         }
         holder.infoButton.setOnClickListener {
             actionListener.onAppInfoClicked(app)
-            collapseExpandedItem() // Colapsa el menú después de la acción
+            collapseExpandedItem()
         }
         holder.backButton.setOnClickListener {
-            collapseExpandedItem() // Simplemente llama a la función para cerrar el menú
+            collapseExpandedItem()
         }
     }
     fun collapseExpandedItem() {
