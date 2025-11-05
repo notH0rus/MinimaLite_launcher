@@ -265,6 +265,10 @@ class MainActivity : AppCompatActivity(), AppItemActionListener {
         startActivity(intent)
     }
 
+    override fun onAppClicked(app: AppInfo) {
+        launchApp(app)
+    }
+
     // Clase interna para gestos
     private inner class MyGestureListener : GestureDetector.SimpleOnGestureListener() {
         private val swipeThreshold = 100
