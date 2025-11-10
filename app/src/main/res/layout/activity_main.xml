@@ -5,10 +5,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000"
     tools:context=".MainActivity">
-
-    <!-- === GRUPO VISTA HOME  === -->
 
     <TextView
         android:id="@+id/tvHour"
@@ -22,7 +19,12 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        tools:ignore="HardcodedText" />
+        tools:ignore="HardcodedText"
+
+    android:shadowColor="#000000"
+    android:shadowDx="2"
+    android:shadowDy="2"
+    android:shadowRadius="4" />
 
     <TextView
         android:id="@+id/tvDate"
@@ -30,14 +32,18 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
         android:fontFamily="@font/nfpixels_regular"
-        android:text="Lunes 25 Dic"
+        android:text="@string/lunes_25_dic"
         android:textColor="#CCCCCC"
         android:textSize="19sp"
         app:layout_constraintEnd_toEndOf="@+id/tvHour"
         app:layout_constraintStart_toStartOf="@+id/tvHour"
-        app:layout_constraintTop_toBottomOf="@+id/tvHour" />
+        app:layout_constraintTop_toBottomOf="@+id/tvHour"
 
-    <!-- search bar de HOME -->
+    android:shadowColor="#000000"
+    android:shadowDx="1"
+    android:shadowDy="1"
+    android:shadowRadius="2" />
+
     <EditText
         android:id="@+id/etSearchHome"
         android:layout_width="0dp"
@@ -51,7 +57,8 @@
         android:drawablePadding="12dp"
         android:focusable="false"
         android:fontFamily="@font/nfpixels_regular"
-        android:hint="Search:"
+        android:hint="@string/search"
+        android:importantForAutofill="no"
         android:inputType="text"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
@@ -60,10 +67,12 @@
         android:textSize="18sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/tvDate" />
+        app:layout_constraintTop_toBottomOf="@+id/tvDate"
 
-
-    <!-- === GRUPO VISTA BUSQUEDA === -->
+    android:shadowColor="#000000"
+    android:shadowDx="1"
+    android:shadowDy="1"
+    android:shadowRadius="1" />
 
     <EditText
         android:id="@+id/etSearchTop"
@@ -76,7 +85,8 @@
         android:drawableStart="@android:drawable/ic_menu_search"
         android:drawablePadding="12dp"
         android:fontFamily="@font/nfpixels_regular"
-        android:hint="Search apps..."
+        android:hint="@string/search_apps"
+        android:importantForAutofill="no"
         android:inputType="text"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
@@ -87,18 +97,19 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        tools:visibility="visible" /> <!-- tools:visibility es para verlo en el preview -->
+        tools:visibility="visible" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rview"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginTop="16dp"
+        android:background="#D9000000"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/etSearchTop"
-        tools:visibility="visible" /> <!-- tools:visibility es para verlo en el preview -->
+        tools:visibility="visible" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

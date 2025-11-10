@@ -40,7 +40,7 @@ class AppsAdapter(
             currentApp = app
             appLabel.text = app.label
 
-            // Configurar animaciones solo si no están configuradas
+            // configurar animaciones solo si no están configuradas
             if (viewFlipper.inAnimation == null) {
                 viewFlipper.inAnimation = AnimationUtils.loadAnimation(itemView.context, android.R.anim.fade_in)
             }
@@ -85,13 +85,13 @@ class AppsAdapter(
 
         private fun handleItemClick(app: AppInfo) {
             if (expandedItemPosition == RecyclerView.NO_POSITION) {
-                // Si no hay ningún item expandido, ejecutar acción normal
+                // si no hay ningún item expandido ejecutar acción normal
                 actionListener.onAppClicked(app)
             } else if (bindingAdapterPosition == expandedItemPosition) {
-                // Si se hace clic en el item que YA está expandido, colapsarlo
+                // si se hace clic en el item que YA está expandido, colapsarlo
                 collapseExpandedItem()
             } else {
-                // Si se hace clic en otro item mientras uno está expandido, colapsar el actual y expandir el nuevo
+                // si se hace clic en otro item mientras uno está expandido, colapsar el actual y expandir el nuevo
                 val previousExpandedPosition = expandedItemPosition
                 expandedItemPosition = bindingAdapterPosition
 

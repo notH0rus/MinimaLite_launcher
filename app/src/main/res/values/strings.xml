@@ -6,4 +6,8 @@
     <string name="info_icon_description">Icono de información de la aplicación</string>
     <string name="back">Back</string>
     <string name="back_icon_description">Icono de volver</string>
+    <string name="seleccionar_fondo">Seleccionar Fondo</string>
+    <string name="search_apps">Search apps...</string>
+    <string name="search">Search:</string>
+    <string name="lunes_25_dic">Lunes 25 Dic</string>
 </resources>
