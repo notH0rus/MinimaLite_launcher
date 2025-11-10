@@ -1,6 +1,7 @@
 package com.example.minimalapp
 
 import android.annotation.SuppressLint
+import android.app.WallpaperManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
@@ -28,22 +29,24 @@ import java.text.SimpleDateFormat
 import java.util.*
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.graphics.BitmapFactory
+import android.widget.Toast
 
-class MainActivity : AppCompatActivity(), AppItemActionListener {
+class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener {
 
-    // Vistas
+    // vistas
     private lateinit var tvHour: TextView
     private lateinit var tvDate: TextView
     private lateinit var etSearchHome: EditText
     private lateinit var etSearchTop: EditText
     private lateinit var rview: RecyclerView
 
-    // Datos y Lógica
+    // datos y Lógica
     private lateinit var appsAdapter: AppsAdapter
     private var allApps = listOf<AppInfo>()
     private var isSearchViewVisible = false
 
-    // Componentes de Android
+    // componentes de Android
     private lateinit var onBackPressedCallback: OnBackPressedCallback
     private lateinit var gestureDetector: GestureDetector
     private lateinit var appUpdateReceiver: AppUpdateReceiver
@@ -71,7 +74,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener {
     }
     override fun onStart() {
         super.onStart()
-        // Preparamos el receiver y el filtro de intenciones
+        // preparamos el receiver y el filtro de intenciones
         appUpdateReceiver = AppUpdateReceiver()
         val intentFilter = IntentFilter().apply {
             // escucha paquetes añadidos y eliminados
@@ -269,7 +272,28 @@ class MainActivity : AppCompatActivity(), AppItemActionListener {
         launchApp(app)
     }
 
-    // Clase interna para gestos
+    override fun onWallpaperSelected(wallpaperResId: Int) {
+        val wallpaperManager = WallpaperManager.getInstance(this)
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val bitmap = BitmapFactory.decodeResource(resources, wallpaperResId)
+                wallpaperManager.setBitmap(bitmap)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainActivity, "Fondo de pantalla actualizado", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainActivity, "Error al cambiar el fondo", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun showWallpaperPicker() {
+        val wallpaperPicker = WallpaperPickerFragment()
+        wallpaperPicker.show(supportFragmentManager, "WallpaperPicker")
+    }
+    // clase interna para gestos
     private inner class MyGestureListener : GestureDetector.SimpleOnGestureListener() {
         private val swipeThreshold = 100
         private val swipeVelocityThreshold = 100
@@ -291,15 +315,21 @@ class MainActivity : AppCompatActivity(), AppItemActionListener {
             }
             return false
         }
+        override fun onLongPress(e: MotionEvent) {
+            if (!isSearchViewVisible) {
+                showWallpaperPicker()
+            }
+        }
         private fun onSwipeDown() { if (!isSearchViewVisible) toggleSearchView(true) }
         private fun onSwipeLeft() { openCamera() }
         private fun onSwipeRight() { openPhoneApp() }
     }
-    //Clase para actualizar apps
+    //  clase para actualizar apps
     private inner class AppUpdateReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             // cuando se recibe un anuncio de que alguna app se instalo o desinstalo
             loadInstalledApps()
         }
     }
+
 }
