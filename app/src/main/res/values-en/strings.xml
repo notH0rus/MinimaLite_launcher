@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MinimalLite_Launcher</string>
+    <string name="home_search_hint">Search:</string>
+    <string name="search_apps_hint">Search apps...</string>
+</resources>

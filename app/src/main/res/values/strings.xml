@@ -6,4 +6,6 @@
     <string name="info_icon_description">Icono de información de la aplicación</string>
     <string name="back">Back</string>
     <string name="back_icon_description">Icono de volver</string>
+    <string name="home_search_hint">Search:</string>
+    <string name="search_apps_hint">Search apps...</string>
 </resources>

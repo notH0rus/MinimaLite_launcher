@@ -16,13 +16,12 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="80dp"
         android:fontFamily="@font/nfpixels_regular"
-        android:text="22:30"
         android:textColor="#FFFFFF"
         android:textSize="80sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        tools:ignore="HardcodedText" />
+        tools:text="22:30" /> <!-- tools:text es para preview, el texto real se pone desde el código -->
 
     <TextView
         android:id="@+id/tvDate"
@@ -30,12 +29,12 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
         android:fontFamily="@font/nfpixels_regular"
-        android:text="Lunes 25 Dic"
         android:textColor="#CCCCCC"
         android:textSize="19sp"
         app:layout_constraintEnd_toEndOf="@+id/tvHour"
         app:layout_constraintStart_toStartOf="@+id/tvHour"
-        app:layout_constraintTop_toBottomOf="@+id/tvHour" />
+        app:layout_constraintTop_toBottomOf="@+id/tvHour"
+        tools:text="Lunes 25 Dic" /> <!-- tools:text es para preview, el texto real se pone desde el código -->
 
     <!-- search bar de HOME -->
     <EditText
@@ -51,7 +50,7 @@
         android:drawablePadding="12dp"
         android:focusable="false"
         android:fontFamily="@font/nfpixels_regular"
-        android:hint="Search:"
+        android:hint="@string/home_search_hint"
         android:inputType="text"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
@@ -76,7 +75,7 @@
         android:drawableStart="@android:drawable/ic_menu_search"
         android:drawablePadding="12dp"
         android:fontFamily="@font/nfpixels_regular"
-        android:hint="Search apps..."
+        android:hint="@string/search_apps_hint"
         android:inputType="text"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
