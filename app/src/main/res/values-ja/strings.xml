@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">MinimaLite</string>
+    <string name="uninstall">アンインストール</string>
+    <string name="information">アプリ情報</string>
+    <string name="uninstall_icon_description">アンインストールアイコン</string>
+    <string name="info_icon_description">アプリ情報アイコン</string>
+    <string name="back">戻る</string>
+    <string name="back_icon_description">戻るアイコン</string>
     <string name="home_search_hint">検索:</string>
     <string name="search_apps_hint">アプリを検索...</string>
 </resources>

@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">MinimaLite</string>
+    <string name="uninstall">Desinstalar</string>
+    <string name="information">Informações</string>
+    <string name="uninstall_icon_description">Ícone de desinstalar</string>
+    <string name="info_icon_description">Ícone de informações do aplicativo</string>
+    <string name="back">Voltar</string>
+    <string name="back_icon_description">Ícone de voltar</string>
     <string name="home_search_hint">Pesquisar:</string>
     <string name="search_apps_hint">Pesquisar apps...</string>
 </resources>
