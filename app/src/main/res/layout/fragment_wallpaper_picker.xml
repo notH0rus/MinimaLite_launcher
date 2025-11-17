@@ -6,10 +6,18 @@
     android:background="#1C1C1E"
     android:padding="8dp">
 
+    <Button
+        android:id="@+id/gallery_button"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/select_from_gallery"
+        android:layout_marginBottom="16dp"/>
+
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/seleccionar_fondo"
+        android:text="Seleccionar Fondo"
         android:textColor="#FFFFFF"
         android:textSize="18sp"
         android:layout_marginBottom="8dp"

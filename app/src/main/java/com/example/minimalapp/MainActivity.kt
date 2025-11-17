@@ -2,8 +2,11 @@ package com.example.minimalapp
 
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +17,7 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -27,33 +31,36 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.*
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.graphics.BitmapFactory
-import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import java.io.IOException
 
 class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener {
 
-    // vistas
+    // Vistas
     private lateinit var tvHour: TextView
     private lateinit var tvDate: TextView
     private lateinit var etSearchHome: EditText
     private lateinit var etSearchTop: EditText
     private lateinit var rview: RecyclerView
+    private lateinit var scrimView: View
 
-    // datos y Lógica
+    // Datos y Lógica
     private lateinit var appsAdapter: AppsAdapter
     private var allApps = listOf<AppInfo>()
     private var isSearchViewVisible = false
 
-    // componentes de Android
+    // Componentes de Android
     private lateinit var onBackPressedCallback: OnBackPressedCallback
     private lateinit var gestureDetector: GestureDetector
-    private lateinit var appUpdateReceiver: AppUpdateReceiver
+    // CORRECCIÓN: Esta es la única variable de receiver que necesitamos en MainActivity
+    private lateinit var refreshReceiver: BroadcastReceiver
+    private lateinit var galleryLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        initGalleryLauncher()
         setContentView(R.layout.activity_main)
 
         initViews()
@@ -72,33 +79,47 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             toggleSearchView(false)
         }
     }
+
     override fun onStart() {
         super.onStart()
-        // preparamos el receiver y el filtro de intenciones
-        appUpdateReceiver = AppUpdateReceiver()
-        val intentFilter = IntentFilter().apply {
-            // escucha paquetes añadidos y eliminados
-            addAction(Intent.ACTION_PACKAGE_ADDED)
-            addAction(Intent.ACTION_PACKAGE_REMOVED)
-            // se especifica el "data scheme"
-            addDataScheme("package")
+        refreshReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == AppUpdateReceiver.ACTION_REFRESH_APPS) {
+                    loadInstalledApps()
+                }
+            }
         }
-        // se registra el receiver para que empiece a escuchar
-        registerReceiver(appUpdateReceiver, intentFilter)
+        val intentFilter = IntentFilter(AppUpdateReceiver.ACTION_REFRESH_APPS)
+
+        // logica de registro compatible con todas las versiones de Android
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(refreshReceiver, intentFilter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(refreshReceiver, intentFilter)
+        }
     }
 
     override fun onStop() {
         super.onStop()
-        // desregistramos el receiver para evitar fugas de memoria
-        unregisterReceiver(appUpdateReceiver)
+        unregisterReceiver(refreshReceiver)
     }
-
+    private fun initGalleryLauncher() {
+        galleryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                result.data?.data?.let { imageUri ->
+                    // El usuario seleccionó una imagen, ahora la establecemos como fondo
+                    setWallpaperFromUri(imageUri)
+                }
+            }
+        }
+    }
     private fun initViews() {
         tvHour = findViewById(R.id.tvHour)
         tvDate = findViewById(R.id.tvDate)
         etSearchHome = findViewById(R.id.etSearchHome)
         etSearchTop = findViewById(R.id.etSearchTop)
         rview = findViewById(R.id.rview)
+        scrimView = findViewById(R.id.scrim_view)
     }
 
     private fun setupRecyclerView() {
@@ -176,25 +197,39 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         }
         isSearchViewVisible = show
         val animationDuration = 200L
+
         if (show) {
+            // animacion para mostrar la búsqueda
             etSearchHome.animate().alpha(0f).setDuration(animationDuration).withEndAction { etSearchHome.visibility = View.GONE }.start()
             tvHour.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvHour.visibility = View.GONE }.start()
             tvDate.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvDate.visibility = View.GONE }.start()
+
+            scrimView.alpha = 0f
+            scrimView.visibility = View.VISIBLE
+            scrimView.animate().alpha(1f).setDuration(animationDuration).start()
+
             etSearchTop.alpha = 0f
             rview.alpha = 0f
             etSearchTop.visibility = View.VISIBLE
             rview.visibility = View.VISIBLE
             etSearchTop.animate().alpha(1f).setDuration(animationDuration).start()
             rview.animate().alpha(1f).setDuration(animationDuration).start()
+
             etSearchTop.requestFocus()
             showKeyboard(etSearchTop)
         } else {
             hideKeyboard(etSearchTop)
+
+            scrimView.animate().alpha(0f).setDuration(animationDuration).withEndAction {
+                scrimView.visibility = View.GONE
+            }.start()
+
             etSearchTop.animate().alpha(0f).setDuration(animationDuration).withEndAction {
                 etSearchTop.visibility = View.GONE
                 etSearchTop.text.clear()
             }.start()
             rview.animate().alpha(0f).setDuration(animationDuration).withEndAction { rview.visibility = View.GONE }.start()
+
             etSearchHome.alpha = 0f
             tvHour.alpha = 0f
             tvDate.alpha = 0f
@@ -281,9 +316,31 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
                 withContext(Dispatchers.Main) {
                     Toast.makeText(this@MainActivity, "Fondo de pantalla actualizado", Toast.LENGTH_SHORT).show()
                 }
-            } catch (e: Exception) {
+            } catch (_: IOException) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(this@MainActivity, "Error al cambiar el fondo", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    override fun onSelectFromGalleryClicked() {
+        val intent = Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        galleryLauncher.launch(intent)
+    }
+
+    private fun setWallpaperFromUri(imageUri: Uri) {
+        val wallpaperManager = WallpaperManager.getInstance(this)
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val inputStream = contentResolver.openInputStream(imageUri)
+                val bitmap = BitmapFactory.decodeStream(inputStream)
+                wallpaperManager.setBitmap(bitmap)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainActivity, "Fondo de pantalla actualizado", Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: IOException) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainActivity, "Error al establecer el fondo", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -324,12 +381,4 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         private fun onSwipeLeft() { openCamera() }
         private fun onSwipeRight() { openPhoneApp() }
     }
-    //  clase para actualizar apps
-    private inner class AppUpdateReceiver : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            // cuando se recibe un anuncio de que alguna app se instalo o desinstalo
-            loadInstalledApps()
-        }
-    }
-
 }
