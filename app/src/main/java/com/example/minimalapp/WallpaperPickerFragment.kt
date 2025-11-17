@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -13,6 +14,7 @@ class WallpaperPickerFragment : BottomSheetDialogFragment() {
     // Interfaz para comunicar la selección a la MainActivity
     interface WallpaperSelectionListener {
         fun onWallpaperSelected(wallpaperResId: Int)
+        fun onSelectFromGalleryClicked()
     }
 
     private var listener: WallpaperSelectionListener? = null
@@ -30,6 +32,12 @@ class WallpaperPickerFragment : BottomSheetDialogFragment() {
         // Asignamos el listener (MainActivity)
         if (context is WallpaperSelectionListener) {
             listener = context as WallpaperSelectionListener
+        }
+
+        val galleryButton: Button = view.findViewById(R.id.gallery_button)
+        galleryButton.setOnClickListener {
+            listener?.onSelectFromGalleryClicked()
+            dismiss()
         }
 
         val recyclerView: RecyclerView = view.findViewById(R.id.wallpapers_recycler_view)
