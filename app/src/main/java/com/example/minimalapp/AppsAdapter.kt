@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.*
 import android.view.animation.AnimationUtils
+import java.text.Normalizer
 
 interface AppItemActionListener {
     fun onAppClicked(app: AppInfo)
@@ -169,6 +170,11 @@ class AppsAdapter(
         }
     }
 
+    private fun String.unaccent(): String {
+        val temp = Normalizer.normalize(this, Normalizer.Form.NFD)
+        return "\\p{InCombiningDiacriticalMarks}+".toRegex().replace(temp, "")
+    }
+
     fun filter(query: String, onFilterComplete: (List<AppInfo>) -> Unit) {
         filterJob?.cancel()
         filterJob = adapterScope.launch {
@@ -176,7 +182,8 @@ class AppsAdapter(
             val newFilteredList = if (query.isEmpty()) {
                 allApps
             } else {
-                allApps.filter { it.label.contains(query, ignoreCase = true) }
+                val normalizedQuery = query.unaccent()
+                allApps.filter { it.label.unaccent().contains(normalizedQuery, ignoreCase = true) }
             }
             val diffResult = DiffUtil.calculateDiff(AppDiffCallback(oldList, newFilteredList))
             withContext(Dispatchers.Main) {
