@@ -1,21 +1,16 @@
 package com.example.minimalapp
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
@@ -24,11 +19,8 @@ import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -37,9 +29,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.*
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import java.io.IOException
 
 class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener {
 
@@ -59,19 +53,14 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     // Componentes de Android
     private lateinit var onBackPressedCallback: OnBackPressedCallback
     private lateinit var gestureDetector: GestureDetector
+    // CORRECCIÓN: Esta es la única variable de receiver que necesitamos en MainActivity
     private lateinit var refreshReceiver: BroadcastReceiver
     private lateinit var galleryLauncher: ActivityResultLauncher<Intent>
-
-    // Reconocimiento de voz
-    private var speechRecognizer: SpeechRecognizer? = null
-    private lateinit var requestPermissionLauncher: ActivityResultLauncher<String>
-    private val KEYWORD = "buscar"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         initGalleryLauncher()
-        setupPermissionLauncher() // Configurar el lanzador de permisos
         setContentView(R.layout.activity_main)
 
         initViews()
@@ -81,19 +70,6 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         setupGestureDetection()
         startClock()
         loadInstalledApps()
-    }
-
-    private fun setupPermissionLauncher() {
-        requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean ->
-            if (isGranted) {
-                // Permiso concedido, podemos iniciar el reconocimiento de voz
-                initSpeechRecognizer()
-                startListening()
-            } else {
-                // Permiso denegado
-                Toast.makeText(this, "El permiso para usar el micrófono es necesario para la búsqueda por voz", Toast.LENGTH_SHORT).show()
-            }
-        }
     }
 
     override fun onResume() {
@@ -115,6 +91,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         }
         val intentFilter = IntentFilter(AppUpdateReceiver.ACTION_REFRESH_APPS)
 
+        // logica de registro compatible con todas las versiones de Android
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(refreshReceiver, intentFilter, RECEIVER_NOT_EXPORTED)
         } else {
@@ -125,24 +102,17 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     override fun onStop() {
         super.onStop()
         unregisterReceiver(refreshReceiver)
-        stopListening()
     }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        speechRecognizer?.destroy()
-    }
-
     private fun initGalleryLauncher() {
         galleryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
                 result.data?.data?.let { imageUri ->
+                    // El usuario seleccionó una imagen, ahora la establecemos como fondo
                     setWallpaperFromUri(imageUri)
                 }
             }
         }
     }
-
     private fun initViews() {
         tvHour = findViewById(R.id.tvHour)
         tvDate = findViewById(R.id.tvDate)
@@ -224,12 +194,12 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         if (isSearchViewVisible == show) return
         if (!show) {
             appsAdapter.collapseExpandedItem()
-            stopListening() // Detener la escucha al ocultar la vista
         }
         isSearchViewVisible = show
         val animationDuration = 200L
 
         if (show) {
+            // animacion para mostrar la búsqueda
             etSearchHome.animate().alpha(0f).setDuration(animationDuration).withEndAction { etSearchHome.visibility = View.GONE }.start()
             tvHour.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvHour.visibility = View.GONE }.start()
             tvDate.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvDate.visibility = View.GONE }.start()
@@ -246,9 +216,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             rview.animate().alpha(1f).setDuration(animationDuration).start()
 
             etSearchTop.requestFocus()
-            // No mostramos el teclado por defecto para que la voz sea la primera opción
-            // showKeyboard(etSearchTop)
-            startListening() // Iniciar la escucha al mostrar la vista
+            showKeyboard(etSearchTop)
         } else {
             hideKeyboard(etSearchTop)
 
@@ -355,7 +323,6 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             }
         }
     }
-
     override fun onSelectFromGalleryClicked() {
         val intent = Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
         galleryLauncher.launch(intent)
@@ -383,69 +350,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         val wallpaperPicker = WallpaperPickerFragment()
         wallpaperPicker.show(supportFragmentManager, "WallpaperPicker")
     }
-
-    private fun initSpeechRecognizer() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "Reconocimiento de voz no disponible", Toast.LENGTH_SHORT).show()
-            return
-        }
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
-        speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {
-                // Reinicia la escucha si la vista de búsqueda sigue visible
-                if (isSearchViewVisible) {
-                    speechRecognizer?.startListening(createRecognizerIntent())
-                }
-            }
-            override fun onError(error: Int) {
-                 if (isSearchViewVisible && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
-                    speechRecognizer?.startListening(createRecognizerIntent())
-                }
-            }
-            override fun onResults(results: Bundle?) {
-                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                if (matches != null && matches.isNotEmpty()) {
-                    val spokenText = matches[0].lowercase(Locale.ROOT)
-                    if (spokenText.startsWith(KEYWORD)) {
-                        val searchQuery = spokenText.substring(KEYWORD.length).trim()
-                        etSearchTop.setText(searchQuery)
-                        etSearchTop.setSelection(searchQuery.length)
-                    }
-                }
-            }
-            override fun onPartialResults(partialResults: Bundle?) {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-    }
-
-    private fun createRecognizerIntent(): Intent {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        return intent
-    }
-
-    private fun startListening() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            if (speechRecognizer == null) {
-                initSpeechRecognizer()
-            }
-            speechRecognizer?.startListening(createRecognizerIntent())
-        } else {
-            requestPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
-    private fun stopListening() {
-        speechRecognizer?.stopListening()
-    }
-
-
+    // clase interna para gestos
     private inner class MyGestureListener : GestureDetector.SimpleOnGestureListener() {
         private val swipeThreshold = 100
         private val swipeVelocityThreshold = 100
@@ -467,13 +372,11 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             }
             return false
         }
-
         override fun onLongPress(e: MotionEvent) {
             if (!isSearchViewVisible) {
                 showWallpaperPicker()
             }
         }
-
         private fun onSwipeDown() { if (!isSearchViewVisible) toggleSearchView(true) }
         private fun onSwipeLeft() { openCamera() }
         private fun onSwipeRight() { openPhoneApp() }
