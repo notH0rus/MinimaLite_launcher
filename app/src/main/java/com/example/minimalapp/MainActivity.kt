@@ -11,29 +11,35 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.*
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
-import java.io.IOException
 
 class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener {
 
@@ -44,6 +50,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private lateinit var etSearchTop: EditText
     private lateinit var rview: RecyclerView
     private lateinit var scrimView: View
+    private lateinit var fabMic: FloatingActionButton
+    private lateinit var ivMic: ImageButton
 
     // Datos y Lógica
     private lateinit var appsAdapter: AppsAdapter
@@ -53,9 +61,9 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     // Componentes de Android
     private lateinit var onBackPressedCallback: OnBackPressedCallback
     private lateinit var gestureDetector: GestureDetector
-    // CORRECCIÓN: Esta es la única variable de receiver que necesitamos en MainActivity
     private lateinit var refreshReceiver: BroadcastReceiver
     private lateinit var galleryLauncher: ActivityResultLauncher<Intent>
+    private lateinit var speechResultLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -70,6 +78,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         setupGestureDetection()
         startClock()
         loadInstalledApps()
+        setupSpeechRecognition()
+        setupKeyboardListener()
     }
 
     override fun onResume() {
@@ -91,7 +101,6 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         }
         val intentFilter = IntentFilter(AppUpdateReceiver.ACTION_REFRESH_APPS)
 
-        // logica de registro compatible con todas las versiones de Android
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(refreshReceiver, intentFilter, RECEIVER_NOT_EXPORTED)
         } else {
@@ -103,16 +112,17 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         super.onStop()
         unregisterReceiver(refreshReceiver)
     }
+
     private fun initGalleryLauncher() {
         galleryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
                 result.data?.data?.let { imageUri ->
-                    // El usuario seleccionó una imagen, ahora la establecemos como fondo
                     setWallpaperFromUri(imageUri)
                 }
             }
         }
     }
+
     private fun initViews() {
         tvHour = findViewById(R.id.tvHour)
         tvDate = findViewById(R.id.tvDate)
@@ -120,6 +130,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         etSearchTop = findViewById(R.id.etSearchTop)
         rview = findViewById(R.id.rview)
         scrimView = findViewById(R.id.scrim_view)
+        fabMic = findViewById(R.id.fabMic)
+        ivMic = findViewById(R.id.ivMic)
     }
 
     private fun setupRecyclerView() {
@@ -139,6 +151,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
                 }
             }
         }
+        fabMic.setOnClickListener { startSpeechToText() }
+        ivMic.setOnClickListener { startSpeechToText() }
     }
 
     private fun setupOnBackPressedHandler() {
@@ -199,7 +213,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         val animationDuration = 200L
 
         if (show) {
-            // animacion para mostrar la búsqueda
+            fabMic.visibility = View.VISIBLE
+            ivMic.visibility = View.VISIBLE
             etSearchHome.animate().alpha(0f).setDuration(animationDuration).withEndAction { etSearchHome.visibility = View.GONE }.start()
             tvHour.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvHour.visibility = View.GONE }.start()
             tvDate.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvDate.visibility = View.GONE }.start()
@@ -218,6 +233,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             etSearchTop.requestFocus()
             showKeyboard(etSearchTop)
         } else {
+            fabMic.visibility = View.GONE
+            ivMic.visibility = View.GONE
             hideKeyboard(etSearchTop)
 
             scrimView.animate().alpha(0f).setDuration(animationDuration).withEndAction {
@@ -323,6 +340,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             }
         }
     }
+
     override fun onSelectFromGalleryClicked() {
         val intent = Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
         galleryLauncher.launch(intent)
@@ -350,7 +368,45 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         val wallpaperPicker = WallpaperPickerFragment()
         wallpaperPicker.show(supportFragmentManager, "WallpaperPicker")
     }
-    // clase interna para gestos
+
+    private fun setupSpeechRecognition() {
+        speechResultLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK && result.data != null) {
+                val speechResult = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                etSearchTop.setText(speechResult?.get(0) ?: "")
+            }
+        }
+    }
+
+    private fun startSpeechToText() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla ahora...")
+
+        try {
+            speechResultLauncher.launch(intent)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Tu dispositivo no soporta la entrada de voz", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun setupKeyboardListener() {
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
+            val isKeyboardVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            val keyboardHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+
+            val layoutParams = fabMic.layoutParams as ViewGroup.MarginLayoutParams
+            if (isKeyboardVisible) {
+                layoutParams.bottomMargin = keyboardHeight + 16
+            } else {
+                layoutParams.bottomMargin = 16
+            }
+            fabMic.layoutParams = layoutParams
+
+            insets
+        }
+    }
+
     private inner class MyGestureListener : GestureDetector.SimpleOnGestureListener() {
         private val swipeThreshold = 100
         private val swipeVelocityThreshold = 100
@@ -372,13 +428,23 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             }
             return false
         }
+
         override fun onLongPress(e: MotionEvent) {
             if (!isSearchViewVisible) {
                 showWallpaperPicker()
             }
         }
-        private fun onSwipeDown() { if (!isSearchViewVisible) toggleSearchView(true) }
-        private fun onSwipeLeft() { openCamera() }
-        private fun onSwipeRight() { openPhoneApp() }
+
+        private fun onSwipeDown() {
+            if (!isSearchViewVisible) toggleSearchView(true)
+        }
+
+        private fun onSwipeLeft() {
+            openCamera()
+        }
+
+        private fun onSwipeRight() {
+            openPhoneApp()
+        }
     }
 }
