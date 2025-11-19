@@ -12,7 +12,9 @@ class AppUpdateReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action == Intent.ACTION_PACKAGE_ADDED || intent?.action == Intent.ACTION_PACKAGE_REMOVED) {
-            val refreshIntent = Intent(ACTION_REFRESH_APPS)
+            val refreshIntent = Intent(ACTION_REFRESH_APPS).apply {
+                setPackage(context.packageName)
+            }
             context.sendBroadcast(refreshIntent)
         }
     }

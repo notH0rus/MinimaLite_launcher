@@ -19,6 +19,7 @@ import android.speech.SpeechRecognizer
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
@@ -28,11 +29,16 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -44,12 +50,14 @@ import java.util.*
 class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener {
 
     // Vistas
+    private lateinit var coordinatorLayout: CoordinatorLayout
     private lateinit var tvHour: TextView
     private lateinit var tvDate: TextView
     private lateinit var etSearchHome: EditText
     private lateinit var etSearchTop: EditText
     private lateinit var rview: RecyclerView
     private lateinit var scrimView: View
+    private lateinit var fabMic: FloatingActionButton
 
     // Datos y Lógica
     private lateinit var appsAdapter: AppsAdapter
@@ -65,16 +73,16 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     // Reconocimiento de voz
     private var speechRecognizer: SpeechRecognizer? = null
     private lateinit var requestPermissionLauncher: ActivityResultLauncher<String>
-    private val KEYWORD = "buscar"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         initGalleryLauncher()
-        setupPermissionLauncher() // Configurar el lanzador de permisos
+        setupPermissionLauncher()
         setContentView(R.layout.activity_main)
 
         initViews()
+        setupWindowInsets()
         setupRecyclerView()
         setupListeners()
         setupOnBackPressedHandler()
@@ -83,14 +91,24 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         loadInstalledApps()
     }
 
+    private fun setupWindowInsets() {
+        val fabOriginalMargin = (fabMic.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+        ViewCompat.setOnApplyWindowInsetsListener(coordinatorLayout) { _, windowInsets ->
+            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+
+            fabMic.updateLayoutParams<CoordinatorLayout.LayoutParams> {
+                bottomMargin = fabOriginalMargin + insets.bottom
+            }
+            windowInsets
+        }
+    }
+
     private fun setupPermissionLauncher() {
         requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean ->
             if (isGranted) {
-                // Permiso concedido, podemos iniciar el reconocimiento de voz
                 initSpeechRecognizer()
                 startListening()
             } else {
-                // Permiso denegado
                 Toast.makeText(this, "El permiso para usar el micrófono es necesario para la búsqueda por voz", Toast.LENGTH_SHORT).show()
             }
         }
@@ -144,12 +162,14 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     }
 
     private fun initViews() {
+        coordinatorLayout = findViewById(R.id.coordinator_layout)
         tvHour = findViewById(R.id.tvHour)
         tvDate = findViewById(R.id.tvDate)
         etSearchHome = findViewById(R.id.etSearchHome)
         etSearchTop = findViewById(R.id.etSearchTop)
         rview = findViewById(R.id.rview)
         scrimView = findViewById(R.id.scrim_view)
+        fabMic = findViewById(R.id.fab_mic)
     }
 
     private fun setupRecyclerView() {
@@ -160,6 +180,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
 
     private fun setupListeners() {
         etSearchHome.setOnClickListener { toggleSearchView(true) }
+        fabMic.setOnClickListener { startListening() }
+
         etSearchTop.addTextChangedListener { text ->
             val query = text.toString()
             appsAdapter.filter(query) { filteredList ->
@@ -224,7 +246,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         if (isSearchViewVisible == show) return
         if (!show) {
             appsAdapter.collapseExpandedItem()
-            stopListening() // Detener la escucha al ocultar la vista
+            stopListening()
         }
         isSearchViewVisible = show
         val animationDuration = 200L
@@ -240,27 +262,28 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
 
             etSearchTop.alpha = 0f
             rview.alpha = 0f
+            fabMic.alpha = 0f
             etSearchTop.visibility = View.VISIBLE
             rview.visibility = View.VISIBLE
+            fabMic.visibility = View.VISIBLE
             etSearchTop.animate().alpha(1f).setDuration(animationDuration).start()
             rview.animate().alpha(1f).setDuration(animationDuration).start()
+            fabMic.animate().alpha(1f).setDuration(animationDuration).start()
 
             etSearchTop.requestFocus()
-            // No mostramos el teclado por defecto para que la voz sea la primera opción
-            // showKeyboard(etSearchTop)
-            startListening() // Iniciar la escucha al mostrar la vista
+            showKeyboard(etSearchTop)
+
         } else {
             hideKeyboard(etSearchTop)
 
-            scrimView.animate().alpha(0f).setDuration(animationDuration).withEndAction {
-                scrimView.visibility = View.GONE
-            }.start()
+            scrimView.animate().alpha(0f).setDuration(animationDuration).withEndAction { scrimView.visibility = View.GONE }.start()
 
             etSearchTop.animate().alpha(0f).setDuration(animationDuration).withEndAction {
                 etSearchTop.visibility = View.GONE
                 etSearchTop.text.clear()
             }.start()
             rview.animate().alpha(0f).setDuration(animationDuration).withEndAction { rview.visibility = View.GONE }.start()
+            fabMic.animate().alpha(0f).setDuration(animationDuration).withEndAction { fabMic.visibility = View.GONE }.start()
 
             etSearchHome.alpha = 0f
             tvHour.alpha = 0f
@@ -395,28 +418,18 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {
-                // Reinicia la escucha si la vista de búsqueda sigue visible
-                if (isSearchViewVisible) {
-                    speechRecognizer?.startListening(createRecognizerIntent())
-                }
-            }
-            override fun onError(error: Int) {
-                 if (isSearchViewVisible && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
-                    speechRecognizer?.startListening(createRecognizerIntent())
-                }
-            }
+            override fun onEndOfSpeech() {}
+            override fun onError(error: Int) {}
+
             override fun onResults(results: Bundle?) {
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 if (matches != null && matches.isNotEmpty()) {
-                    val spokenText = matches[0].lowercase(Locale.ROOT)
-                    if (spokenText.startsWith(KEYWORD)) {
-                        val searchQuery = spokenText.substring(KEYWORD.length).trim()
-                        etSearchTop.setText(searchQuery)
-                        etSearchTop.setSelection(searchQuery.length)
-                    }
+                    val searchQuery = matches[0]
+                    etSearchTop.setText(searchQuery)
+                    etSearchTop.setSelection(searchQuery.length)
                 }
             }
+
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
@@ -426,7 +439,6 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         return intent
     }
 
@@ -444,7 +456,6 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private fun stopListening() {
         speechRecognizer?.stopListening()
     }
-
 
     private inner class MyGestureListener : GestureDetector.SimpleOnGestureListener() {
         private val swipeThreshold = 100
