@@ -11,7 +11,6 @@
         android:id="@+id/tvHour"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="80dp"
         android:fontFamily="@font/nfpixels_regular"
         android:shadowColor="#000000"
         android:shadowDx="2"

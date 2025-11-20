@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -36,9 +37,11 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.IOException
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 
+@Suppress("DEPRECATION")
 class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener {
 
     // Vistas
@@ -50,7 +53,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private lateinit var scrimView: View
     private lateinit var searchBarTopContainer: FrameLayout
 
-    // Datos y Lógica
+    // Datos y Logica
     private lateinit var appsAdapter: AppsAdapter
     private var allApps = listOf<AppInfo>()
     private var isSearchViewVisible = false
@@ -59,13 +62,13 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     // Componentes de Android
     private lateinit var onBackPressedCallback: OnBackPressedCallback
     private lateinit var gestureDetector: GestureDetector
-    // CORRECCIÓN: Esta es la única variable de receiver que necesitamos en MainActivity
+    // Esta es la única variable de receiver que necesitamos en MainActivity
     private lateinit var refreshReceiver: BroadcastReceiver
     private lateinit var galleryLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        setupEdgeToEdge()
         initGalleryLauncher()
         setContentView(R.layout.activity_main)
 
@@ -78,7 +81,19 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         startClock()
         loadInstalledApps()
     }
+    private fun setupEdgeToEdge() {
+        enableEdgeToEdge()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
+        // forzamos la transparencia en el codigo como último recurso
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+
+        // Para API 29+, desactivamos el contraste forzado que añade una capa semi-transparente
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+    }
     override fun onResume() {
         super.onResume()
         updateTime()
@@ -188,7 +203,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
                 left = insets.left,
                 right = insets.right
             )
-
+            tvHour.updatePadding(top = insets.top + 150)
             windowInsets
         }
     }
