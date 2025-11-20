@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -34,6 +35,9 @@ import java.util.*
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.IOException
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 
 class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener {
 
@@ -44,11 +48,13 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private lateinit var etSearchTop: EditText
     private lateinit var rview: RecyclerView
     private lateinit var scrimView: View
+    private lateinit var searchBarTopContainer: FrameLayout
 
     // Datos y Lógica
     private lateinit var appsAdapter: AppsAdapter
     private var allApps = listOf<AppInfo>()
     private var isSearchViewVisible = false
+    private var isReturningFromAppAction = false
 
     // Componentes de Android
     private lateinit var onBackPressedCallback: OnBackPressedCallback
@@ -68,6 +74,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         setupListeners()
         setupOnBackPressedHandler()
         setupGestureDetection()
+        setupWindowInsets()
         startClock()
         loadInstalledApps()
     }
@@ -75,11 +82,17 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     override fun onResume() {
         super.onResume()
         updateTime()
+        loadInstalledApps()
+        if (isReturningFromAppAction) {
+            isReturningFromAppAction = false
+            return
+        }
         if (isSearchViewVisible) {
             toggleSearchView(false)
         }
     }
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onStart() {
         super.onStart()
         refreshReceiver = object : BroadcastReceiver() {
@@ -120,6 +133,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         etSearchTop = findViewById(R.id.etSearchTop)
         rview = findViewById(R.id.rview)
         scrimView = findViewById(R.id.scrim_view)
+        searchBarTopContainer = findViewById(R.id.search_bar_top_container)
     }
 
     private fun setupRecyclerView() {
@@ -159,6 +173,25 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
     }
 
+    private fun setupWindowInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { _, windowInsets ->
+            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+
+            rview.updatePadding(
+                bottom = insets.bottom,
+                left = insets.left,
+                right = insets.right
+            )
+
+            searchBarTopContainer.updatePadding(
+                top = insets.top,
+                left = insets.left,
+                right = insets.right
+            )
+
+            windowInsets
+        }
+    }
     @SuppressLint("ClickableViewAccessibility")
     private fun setupGestureDetection() {
         gestureDetector = GestureDetector(this, MyGestureListener())
@@ -199,7 +232,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         val animationDuration = 200L
 
         if (show) {
-            // animacion para mostrar la búsqueda
+            // animacion para mostrar la busqueda
             etSearchHome.animate().alpha(0f).setDuration(animationDuration).withEndAction { etSearchHome.visibility = View.GONE }.start()
             tvHour.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvHour.visibility = View.GONE }.start()
             tvDate.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvDate.visibility = View.GONE }.start()
@@ -208,13 +241,15 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             scrimView.visibility = View.VISIBLE
             scrimView.animate().alpha(1f).setDuration(animationDuration).start()
 
-            etSearchTop.alpha = 0f
+            searchBarTopContainer.alpha = 0f
+            searchBarTopContainer.visibility = View.VISIBLE
+            searchBarTopContainer.animate().alpha(1f).setDuration(animationDuration).start()
+
             rview.alpha = 0f
-            etSearchTop.visibility = View.VISIBLE
             rview.visibility = View.VISIBLE
-            etSearchTop.animate().alpha(1f).setDuration(animationDuration).start()
             rview.animate().alpha(1f).setDuration(animationDuration).start()
 
+            rview.scrollToPosition(0)
             etSearchTop.requestFocus()
             showKeyboard(etSearchTop)
         } else {
@@ -224,8 +259,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
                 scrimView.visibility = View.GONE
             }.start()
 
-            etSearchTop.animate().alpha(0f).setDuration(animationDuration).withEndAction {
-                etSearchTop.visibility = View.GONE
+            searchBarTopContainer.animate().alpha(0f).setDuration(animationDuration).withEndAction {
+                searchBarTopContainer.visibility = View.GONE
                 etSearchTop.text.clear()
             }.start()
             rview.animate().alpha(0f).setDuration(animationDuration).withEndAction { rview.visibility = View.GONE }.start()
@@ -292,12 +327,16 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     }
 
     override fun onAppInfoClicked(app: AppInfo) {
+        isReturningFromAppAction = true
+        hideKeyboard(etSearchTop)
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
         intent.data = Uri.fromParts("package", app.packageName, null)
         startActivity(intent)
     }
 
     override fun onUninstallClicked(app: AppInfo) {
+        isReturningFromAppAction = true
+        hideKeyboard(etSearchTop)
         val intent = Intent(Intent.ACTION_DELETE)
         intent.data = Uri.fromParts("package", app.packageName, null)
         startActivity(intent)

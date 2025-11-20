@@ -9,6 +9,6 @@
     <string name="seleccionar_fondo">Seleccionar Fondo</string>
     <string name="lunes_25_dic">Lunes 25 Dic</string>
     <string name="home_search_hint">Search:</string>
-    <string name="search_apps_hint">Search apps...</string>
+    <string name="search_apps_hint">Search apps…</string>
     <string name="select_from_gallery">Seleccionar de la galería</string>
 </resources>

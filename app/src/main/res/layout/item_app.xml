@@ -9,7 +9,7 @@
     android:inAnimation="@android:anim/fade_in"
     android:outAnimation="@android:anim/fade_out">
 
-    <!--Vista Normal-->
+    <!--vista Normal-->
     <TextView
         android:id="@+id/app_label"
         android:layout_width="match_parent"
@@ -22,7 +22,7 @@
         android:textSize="18sp"
         tools:text="Nombre de la App" />
 
-    <!--Vista del Menu Contextual-->
+    <!--vista del Menu Contextual-->
     <LinearLayout
         android:id="@+id/menu_container"
         android:layout_width="match_parent"
@@ -31,7 +31,7 @@
         android:gravity="center"
         android:orientation="horizontal">
 
-        <!--Volver-->
+        <!--volver-->
         <LinearLayout
             android:id="@+id/back_button"
             android:layout_width="0dp"
@@ -59,7 +59,7 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!--Uninstall-->
+        <!--uninstall-->
         <LinearLayout
             android:id="@+id/uninstall_button"
             android:layout_width="0dp"
@@ -87,7 +87,7 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!--Info-->
+        <!--info-->
         <LinearLayout
             android:id="@+id/info_button"
             android:layout_width="0dp"

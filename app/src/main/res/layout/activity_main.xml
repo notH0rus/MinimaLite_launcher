@@ -18,11 +18,12 @@
         android:shadowDy="2"
         android:shadowRadius="4"
         android:textColor="#FFFFFF"
-        android:textSize="80sp"
+        android:textSize="82sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         tools:text="22:30" />
+
     <TextView
         android:id="@+id/tvDate"
         android:layout_width="wrap_content"
@@ -33,12 +34,13 @@
         android:shadowDx="1"
         android:shadowDy="1"
         android:shadowRadius="2"
-        android:textColor="#CCCCCC"
-        android:textSize="19sp"
+        android:textColor="#FFFFFF"
+        android:textSize="21sp"
         app:layout_constraintEnd_toEndOf="@+id/tvHour"
         app:layout_constraintStart_toStartOf="@+id/tvHour"
         app:layout_constraintTop_toBottomOf="@+id/tvHour"
         tools:text="Lunes 25 Dic" />
+
     <EditText
         android:id="@+id/etSearchHome"
         android:layout_width="0dp"
@@ -62,7 +64,7 @@
         android:shadowDy="1"
         android:shadowRadius="1"
         android:textColor="#FFFFFF"
-        android:textColorHint="#999999"
+        android:textColorHint="#FFFFF0"
         android:textSize="18sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -80,40 +82,51 @@
         app:layout_constraintTop_toTopOf="parent"
         tools:visibility="visible" />
 
-    <EditText
-        android:id="@+id/etSearchTop"
+    <FrameLayout
+        android:id="@+id/search_bar_top_container"
         android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="45dp"
-        android:layout_marginEnd="24dp"
-        android:background="@drawable/search_field_backgound"
-        android:drawableStart="@android:drawable/ic_menu_search"
-        android:drawablePadding="12dp"
-        android:fontFamily="@font/nfpixels_regular"
-        android:hint="@string/search_apps_hint"
-        android:importantForAutofill="no"
-        android:inputType="text"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#999999"
-        android:textSize="18sp"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        tools:visibility="visible" />
+        tools:visibility="visible">
+
+        <EditText
+            android:id="@+id/etSearchTop"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginStart="24dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="24dp"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/search_field_backgound"
+            android:drawableStart="@android:drawable/ic_menu_search"
+            android:drawablePadding="12dp"
+            android:fontFamily="@font/nfpixels_regular"
+            android:gravity="center_vertical"
+            android:hint="@string/search_apps_hint"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#999999"
+            android:textSize="18sp" />
+
+    </FrameLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rview"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginTop="16dp"
+        android:clipToPadding="false"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/etSearchTop"
+        app:layout_constraintTop_toBottomOf="@+id/search_bar_top_container"
         tools:visibility="visible" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>
