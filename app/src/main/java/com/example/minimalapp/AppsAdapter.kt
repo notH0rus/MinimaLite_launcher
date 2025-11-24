@@ -10,6 +10,14 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.*
 import android.view.animation.AnimationUtils
+import java.text.Normalizer
+
+// Extension function to remove accents
+fun String.stripAccents(): String {
+    val regex = "\\p{InCombiningDiacriticalMarks}+".toRegex()
+    val normalized = Normalizer.normalize(this, Normalizer.Form.NFD)
+    return regex.replace(normalized, "")
+}
 
 interface AppItemActionListener {
     fun onAppClicked(app: AppInfo)
@@ -173,10 +181,11 @@ class AppsAdapter(
         filterJob?.cancel()
         filterJob = adapterScope.launch {
             val oldList = ArrayList(filteredApps)
-            val newFilteredList = if (query.isEmpty()) {
+            val normalizedQuery = query.stripAccents()
+            val newFilteredList = if (normalizedQuery.isEmpty()) {
                 allApps
             } else {
-                allApps.filter { it.label.contains(query, ignoreCase = true) }
+                allApps.filter { it.label.stripAccents().contains(normalizedQuery, ignoreCase = true) }
             }
             val diffResult = DiffUtil.calculateDiff(AppDiffCallback(oldList, newFilteredList))
             withContext(Dispatchers.Main) {

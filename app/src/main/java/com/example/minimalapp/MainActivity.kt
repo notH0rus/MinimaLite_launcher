@@ -1,48 +1,57 @@
 package com.example.minimalapp
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.widget.addTextChangedListener
-import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.*
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import java.io.IOException
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.core.widget.addTextChangedListener
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.*
 
 @Suppress("DEPRECATION")
-class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener {
+class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener, RecognitionListener {
 
     // Vistas
     private lateinit var tvHour: TextView
@@ -52,6 +61,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private lateinit var rview: RecyclerView
     private lateinit var scrimView: View
     private lateinit var searchBarTopContainer: FrameLayout
+    private lateinit var fabMic: FloatingActionButton
+    private lateinit var ivMic: ImageButton
 
     // Datos y Logica
     private lateinit var appsAdapter: AppsAdapter
@@ -62,9 +73,10 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     // Componentes de Android
     private lateinit var onBackPressedCallback: OnBackPressedCallback
     private lateinit var gestureDetector: GestureDetector
-    // Esta es la única variable de receiver que necesitamos en MainActivity
     private lateinit var refreshReceiver: BroadcastReceiver
     private lateinit var galleryLauncher: ActivityResultLauncher<Intent>
+    private var speechRecognizer: SpeechRecognizer? = null
+    private lateinit var requestPermissionLauncher: ActivityResultLauncher<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,20 +92,21 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         setupWindowInsets()
         startClock()
         loadInstalledApps()
+        setupSpeechRecognition()
     }
+
     private fun setupEdgeToEdge() {
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        // forzamos la transparencia en el codigo como último recurso
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
 
-        // Para API 29+, desactivamos el contraste forzado que añade una capa semi-transparente
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
     }
+
     override fun onResume() {
         super.onResume()
         updateTime()
@@ -119,7 +132,6 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         }
         val intentFilter = IntentFilter(AppUpdateReceiver.ACTION_REFRESH_APPS)
 
-        // logica de registro compatible con todas las versiones de Android
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(refreshReceiver, intentFilter, RECEIVER_NOT_EXPORTED)
         } else {
@@ -131,16 +143,22 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         super.onStop()
         unregisterReceiver(refreshReceiver)
     }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        speechRecognizer?.destroy()
+    }
+
     private fun initGalleryLauncher() {
         galleryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
                 result.data?.data?.let { imageUri ->
-                    // El usuario seleccionó una imagen, ahora la establecemos como fondo
                     setWallpaperFromUri(imageUri)
                 }
             }
         }
     }
+
     private fun initViews() {
         tvHour = findViewById(R.id.tvHour)
         tvDate = findViewById(R.id.tvDate)
@@ -149,6 +167,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         rview = findViewById(R.id.rview)
         scrimView = findViewById(R.id.scrim_view)
         searchBarTopContainer = findViewById(R.id.search_bar_top_container)
+        fabMic = findViewById(R.id.fabMic)
+        ivMic = findViewById(R.id.ivMic)
     }
 
     private fun setupRecyclerView() {
@@ -168,6 +188,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
                 }
             }
         }
+        fabMic.setOnClickListener { startSpeechToText() }
+        ivMic.setOnClickListener { startSpeechToText() }
     }
 
     private fun setupOnBackPressedHandler() {
@@ -191,12 +213,17 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private fun setupWindowInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { _, windowInsets ->
             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
 
             rview.updatePadding(
                 bottom = insets.bottom,
                 left = insets.left,
                 right = insets.right
             )
+
+            val fabLayoutParams = fabMic.layoutParams as ViewGroup.MarginLayoutParams
+            fabLayoutParams.bottomMargin = imeInsets.bottom + 16
+            fabMic.layoutParams = fabLayoutParams
 
             searchBarTopContainer.updatePadding(
                 top = insets.top,
@@ -207,6 +234,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             windowInsets
         }
     }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun setupGestureDetection() {
         gestureDetector = GestureDetector(this, MyGestureListener())
@@ -247,7 +275,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         val animationDuration = 200L
 
         if (show) {
-            // animacion para mostrar la busqueda
+            fabMic.setImageResource(R.drawable.ic_mic)
+            fabMic.visibility = View.VISIBLE
             etSearchHome.animate().alpha(0f).setDuration(animationDuration).withEndAction { etSearchHome.visibility = View.GONE }.start()
             tvHour.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvHour.visibility = View.GONE }.start()
             tvDate.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvDate.visibility = View.GONE }.start()
@@ -268,6 +297,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             etSearchTop.requestFocus()
             showKeyboard(etSearchTop)
         } else {
+            fabMic.visibility = View.GONE
             hideKeyboard(etSearchTop)
 
             scrimView.animate().alpha(0f).setDuration(animationDuration).withEndAction {
@@ -377,6 +407,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             }
         }
     }
+
     override fun onSelectFromGalleryClicked() {
         val intent = Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
         galleryLauncher.launch(intent)
@@ -404,7 +435,60 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         val wallpaperPicker = WallpaperPickerFragment()
         wallpaperPicker.show(supportFragmentManager, "WallpaperPicker")
     }
-    // clase interna para gestos
+
+    private fun setupSpeechRecognition() {
+        requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean ->
+            if (isGranted) {
+                startSpeechToText()
+            } else {
+                Toast.makeText(this, "El permiso para usar el micrófono es necesario", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        speechRecognizer?.setRecognitionListener(this)
+    }
+
+    private fun startSpeechToText() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            speechRecognizer?.startListening(intent)
+        } else {
+            requestPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    override fun onReadyForSpeech(params: Bundle?) {
+        fabMic.setImageResource(R.drawable.ic_mic_active)
+    }
+
+    override fun onBeginningOfSpeech() {}
+
+    override fun onRmsChanged(rmsdB: Float) {}
+
+    override fun onBufferReceived(buffer: ByteArray?) {}
+
+    override fun onEndOfSpeech() {
+        fabMic.setImageResource(R.drawable.ic_mic)
+    }
+
+    override fun onError(error: Int) {
+        fabMic.setImageResource(R.drawable.ic_mic)
+    }
+
+    override fun onResults(results: Bundle?) {
+        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+        if (matches != null && matches.isNotEmpty()) {
+            etSearchTop.setText(matches[0])
+        }
+    }
+
+    override fun onPartialResults(partialResults: Bundle?) {}
+
+    override fun onEvent(eventType: Int, params: Bundle?) {}
+
     private inner class MyGestureListener : GestureDetector.SimpleOnGestureListener() {
         private val swipeThreshold = 100
         private val swipeVelocityThreshold = 100
@@ -426,13 +510,23 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             }
             return false
         }
+
         override fun onLongPress(e: MotionEvent) {
             if (!isSearchViewVisible) {
                 showWallpaperPicker()
             }
         }
-        private fun onSwipeDown() { if (!isSearchViewVisible) toggleSearchView(true) }
-        private fun onSwipeLeft() { openCamera() }
-        private fun onSwipeRight() { openPhoneApp() }
+
+        private fun onSwipeDown() {
+            if (!isSearchViewVisible) toggleSearchView(true)
+        }
+
+        private fun onSwipeLeft() {
+            openCamera()
+        }
+
+        private fun onSwipeRight() {
+            openPhoneApp()
+        }
     }
 }
