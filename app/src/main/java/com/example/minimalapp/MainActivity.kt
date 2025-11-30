@@ -20,7 +20,6 @@ import android.speech.SpeechRecognizer
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -41,7 +40,6 @@ import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -61,8 +59,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private lateinit var rview: RecyclerView
     private lateinit var scrimView: View
     private lateinit var searchBarTopContainer: FrameLayout
-    private lateinit var fabMic: FloatingActionButton
     private lateinit var ivMic: ImageButton
+    private lateinit var ivClearText: ImageButton
 
     // Datos y Logica
     private lateinit var appsAdapter: AppsAdapter
@@ -167,8 +165,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         rview = findViewById(R.id.rview)
         scrimView = findViewById(R.id.scrim_view)
         searchBarTopContainer = findViewById(R.id.search_bar_top_container)
-        fabMic = findViewById(R.id.fabMic)
         ivMic = findViewById(R.id.ivMic)
+        ivClearText = findViewById(R.id.ivClearText)
     }
 
     private fun setupRecyclerView() {
@@ -178,8 +176,18 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     }
 
     private fun setupListeners() {
-        etSearchHome.setOnClickListener { toggleSearchView(true) }
+        etSearchHome.setOnClickListener {
+            toggleSearchView(true)
+        }
+
         etSearchTop.addTextChangedListener { text ->
+
+            if (text.isNullOrEmpty()) {
+                ivClearText.visibility = View.GONE
+            } else {
+                ivClearText.visibility = View.VISIBLE
+            }
+
             val query = text.toString()
             appsAdapter.filter(query) { filteredList ->
                 if (filteredList.size == 1 && query.isNotEmpty()) {
@@ -188,8 +196,14 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
                 }
             }
         }
-        fabMic.setOnClickListener { startSpeechToText() }
-        ivMic.setOnClickListener { startSpeechToText() }
+
+        ivClearText.setOnClickListener {
+            etSearchTop.text.clear()
+        }
+
+        ivMic.setOnClickListener {
+            startSpeechToText()
+        }
     }
 
     private fun setupOnBackPressedHandler() {
@@ -213,17 +227,12 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private fun setupWindowInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { _, windowInsets ->
             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
 
             rview.updatePadding(
                 bottom = insets.bottom,
                 left = insets.left,
                 right = insets.right
             )
-
-            val fabLayoutParams = fabMic.layoutParams as ViewGroup.MarginLayoutParams
-            fabLayoutParams.bottomMargin = imeInsets.bottom + 16
-            fabMic.layoutParams = fabLayoutParams
 
             searchBarTopContainer.updatePadding(
                 top = insets.top,
@@ -275,8 +284,6 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         val animationDuration = 200L
 
         if (show) {
-            fabMic.setImageResource(R.drawable.ic_mic)
-            fabMic.visibility = View.VISIBLE
             etSearchHome.animate().alpha(0f).setDuration(animationDuration).withEndAction { etSearchHome.visibility = View.GONE }.start()
             tvHour.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvHour.visibility = View.GONE }.start()
             tvDate.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvDate.visibility = View.GONE }.start()
@@ -297,7 +304,6 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             etSearchTop.requestFocus()
             showKeyboard(etSearchTop)
         } else {
-            fabMic.visibility = View.GONE
             hideKeyboard(etSearchTop)
 
             scrimView.animate().alpha(0f).setDuration(animationDuration).withEndAction {
@@ -461,7 +467,6 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     }
 
     override fun onReadyForSpeech(params: Bundle?) {
-        fabMic.setImageResource(R.drawable.ic_mic_active)
     }
 
     override fun onBeginningOfSpeech() {}
@@ -471,11 +476,9 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     override fun onBufferReceived(buffer: ByteArray?) {}
 
     override fun onEndOfSpeech() {
-        fabMic.setImageResource(R.drawable.ic_mic)
     }
 
     override fun onError(error: Int) {
-        fabMic.setImageResource(R.drawable.ic_mic)
     }
 
     override fun onResults(results: Bundle?) {

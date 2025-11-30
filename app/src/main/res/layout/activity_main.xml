@@ -109,21 +109,42 @@
             android:importantForAutofill="no"
             android:inputType="text"
             android:paddingStart="16dp"
-            android:paddingEnd="50dp"
+            android:paddingEnd="100dp"
             android:textColor="#FFFFFF"
             android:textColorHint="#999999"
             android:textSize="18sp" />
 
-        <ImageButton
-            android:id="@+id/ivMic"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="end|center_vertical"
-            android:layout_marginEnd="32dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="8dp"
-            android:src="@drawable/ic_mic"
-            tools:visibility="visible" />
+            android:layout_marginEnd="28dp"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/ivClearText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/clear_search_text"
+                android:paddingRight="5sp"
+                android:src="@drawable/ic_clear"
+                android:visibility="gone"
+                app:tint="@color/white"
+                tools:visibility="visible" />
+
+            <ImageButton
+                android:id="@+id/ivMic"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/activate_voice_search"
+                android:paddingRight="10sp"
+                android:paddingBottom="2sp"
+                android:src="@drawable/ic_mic"
+                app:tint="@color/white"
+                tools:visibility="visible" />
+        </LinearLayout>
 
     </FrameLayout>
 
@@ -138,22 +159,5 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/search_bar_top_container"
         tools:visibility="visible" />
-
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fabMic"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_margin="16dp"
-        android:src="@drawable/ic_mic"
-        android:visibility="gone"
-        app:backgroundTint="@android:color/transparent"
-        app:borderWidth="1dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:tint="@android:color/white"
-        tools:visibility="visible"
-        android:elevation="0dp"
-        android:translationZ="0dp"
-        />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
