@@ -40,60 +40,131 @@
         app:layout_constraintTop_toBottomOf="@+id/tvHour"
         tools:text="Lunes 25 Dic" />
 
-    <LinearLayout
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/musicContainer"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
+        android:layout_marginHorizontal="24dp"
         android:background="@drawable/rounded_music_background"
-        android:gravity="center"
-        android:orientation="vertical"
         android:paddingVertical="12dp"
-        android:paddingHorizontal="24dp"
+        android:paddingHorizontal="16dp"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/tvDate"
         tools:visibility="visible">
 
+        <ImageButton
+            android:id="@+id/btnToggleMusicSize"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/arrow_up_float"
+            app:tint="#80FFFFFF"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="@id/tvMusicTitle"
+            android:contentDescription="Cambiar tamaño" />
+
+        <LinearLayout
+            android:id="@+id/miniControlsLayout"
+            android:layout_width="wrap_content"
+            android:layout_height="24dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone"
+            android:layout_marginEnd="8dp"
+            app:layout_constraintEnd_toStartOf="@+id/btnToggleMusicSize"
+            app:layout_constraintTop_toTopOf="@+id/btnToggleMusicSize"
+            app:layout_constraintBottom_toBottomOf="@+id/btnToggleMusicSize">
+
+            <ImageButton
+                android:id="@+id/btnPrevMini"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_media_previous"
+                app:tint="@color/white"
+                android:padding="4dp"
+                android:scaleType="fitCenter"/>
+
+            <ImageButton
+                android:id="@+id/btnPlayPauseMini"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginHorizontal="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_media_play"
+                app:tint="@color/white"
+                android:padding="4dp"
+                android:scaleType="fitCenter"/>
+
+            <ImageButton
+                android:id="@+id/btnNextMini"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_media_next"
+                app:tint="@color/white"
+                android:padding="4dp"
+                android:scaleType="fitCenter"/>
+        </LinearLayout>
+
         <TextView
             android:id="@+id/tvMusicTitle"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:ellipsize="marquee"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
             android:fontFamily="@font/nfpixels_regular"
+            android:gravity="center_vertical|start"
+            android:marqueeRepeatLimit="marquee_forever"
+            android:scrollHorizontally="true"
             android:shadowColor="#000000"
             android:shadowDx="1"
             android:shadowDy="1"
             android:shadowRadius="1"
+            android:singleLine="true"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
-            android:singleLine="true"
-            android:ellipsize="end"
-            android:maxWidth="280dp"
+            android:paddingEnd="8dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/miniControlsLayout"
             tools:text="Song Title" />
 
         <TextView
             android:id="@+id/tvMusicArtist"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:fontFamily="@font/nfpixels_regular"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="8dp"
             android:shadowColor="#000000"
             android:shadowDx="1"
             android:shadowDy="1"
             android:shadowRadius="1"
-            android:textColor="#DDDDDD"
-            android:textSize="14sp"
             android:singleLine="true"
             android:ellipsize="end"
-            android:maxWidth="280dp"
-            android:layout_marginBottom="12dp"
+            android:textColor="#DDDDDD"
+            android:textSize="14sp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/tvMusicTitle"
             tools:text="Artist Name" />
 
         <LinearLayout
+            android:id="@+id/controlsLayout"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
             android:orientation="horizontal"
-            android:gravity="center">
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/tvMusicArtist">
 
             <ImageButton
                 android:id="@+id/btnPrev"
@@ -101,8 +172,7 @@
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@android:drawable/ic_media_previous"
-                app:tint="@color/white"
-                android:contentDescription="Anterior" />
+                app:tint="@color/white" />
 
             <ImageButton
                 android:id="@+id/btnPlayPause"
@@ -111,8 +181,7 @@
                 android:layout_marginHorizontal="24dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@android:drawable/ic_media_play"
-                app:tint="@color/white"
-                android:contentDescription="Play Pause" />
+                app:tint="@color/white" />
 
             <ImageButton
                 android:id="@+id/btnNext"
@@ -120,11 +189,10 @@
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@android:drawable/ic_media_next"
-                app:tint="@color/white"
-                android:contentDescription="Siguiente" />
+                app:tint="@color/white" />
         </LinearLayout>
 
-    </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
     <EditText
         android:id="@+id/etSearchHome"

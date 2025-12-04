@@ -20,6 +20,7 @@ import android.speech.SpeechRecognizer
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -53,7 +54,7 @@ import kotlin.math.abs
 @Suppress("DEPRECATION")
 class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener, RecognitionListener {
 
-    // Vistas
+    // Vistas Principales
     private lateinit var tvHour: TextView
     private lateinit var tvDate: TextView
     private lateinit var etSearchHome: EditText
@@ -64,22 +65,37 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private lateinit var ivMic: ImageButton
     private lateinit var ivClearText: ImageButton
 
-    // Vistas Musica
-    private lateinit var musicContainer: LinearLayout
+    // --- VISTAS DE MUSICA ---
+    private lateinit var musicContainer: ViewGroup // Contenedor principal
     private lateinit var tvMusicTitle: TextView
     private lateinit var tvMusicArtist: TextView
+    private lateinit var btnToggleMusicSize: ImageButton // Flechita
+
+    // Controles GRANDES (Expandido)
+    private lateinit var controlsLayout: LinearLayout
     private lateinit var btnPrev: ImageButton
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnNext: ImageButton
 
-    // Datos
+    // Controles MINI (Retraído)
+    private lateinit var miniControlsLayout: LinearLayout
+    private lateinit var btnPrevMini: ImageButton
+    private lateinit var btnPlayPauseMini: ImageButton
+    private lateinit var btnNextMini: ImageButton
+
+    // Datos y Estado
     private lateinit var appsAdapter: AppsAdapter
     private var allApps = listOf<AppInfo>()
     private var isSearchViewVisible = false
     private var isReturningFromAppAction = false
     private var hasAskedForPermission = false
 
-    // Componentes
+    // Estado de la Música
+    private var isMusicCollapsed = false
+    private var currentSongTitle = ""
+    private var currentSongArtist = ""
+
+    // Componentes del Sistema
     private lateinit var onBackPressedCallback: OnBackPressedCallback
     private lateinit var gestureDetector: GestureDetector
     private lateinit var refreshReceiver: BroadcastReceiver
@@ -129,6 +145,9 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         if (!hasNotificationPermission() && !hasAskedForPermission) {
             askForNotificationPermission()
         }
+
+        // Forzar actualización inmediata al volver al launcher
+        sendMusicCommand("refresh_info")
     }
 
     private fun hasNotificationPermission(): Boolean {
@@ -158,35 +177,37 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             }
         }
 
-        // Receiver MUSICA (Actualiza Titulo y Boton Play/Pause)
+        // Receiver MUSICA
         musicReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 val hasData = intent?.getBooleanExtra("hasData", false) ?: false
                 val isPlaying = intent?.getBooleanExtra("isPlaying", false) ?: false
 
-                // 1. Actualizar icono play/pause SIEMPRE
+                // 1. Actualizar icono Play/Pause en AMBOS grupos de botones
                 if (isPlaying) {
                     btnPlayPause.setImageResource(android.R.drawable.ic_media_pause)
+                    btnPlayPauseMini.setImageResource(android.R.drawable.ic_media_pause)
                 } else {
                     btnPlayPause.setImageResource(android.R.drawable.ic_media_play)
+                    btnPlayPauseMini.setImageResource(android.R.drawable.ic_media_play)
                 }
 
                 // 2. Mostrar u Ocultar widget
                 if (hasData) {
-                    val title = intent?.getStringExtra("title") ?: ""
-                    val artist = intent?.getStringExtra("artist") ?: ""
+                    currentSongTitle = intent?.getStringExtra("title") ?: ""
+                    currentSongArtist = intent?.getStringExtra("artist") ?: ""
 
-                    tvMusicTitle.text = title
-                    tvMusicArtist.text = artist
+                    // Actualizamos la UI (Esto decide si mostrar controles grandes o minis)
+                    updateMusicUIState()
 
-                    // Mostrar si estaba oculto
+                    // Animación de entrada si estaba oculto
                     if (musicContainer.visibility != View.VISIBLE) {
                         musicContainer.alpha = 0f
                         musicContainer.visibility = View.VISIBLE
                         musicContainer.animate().alpha(1f).setDuration(300).start()
                     }
                 } else {
-                    // 3. SI NO HAY DATOS (App cerrada o detenida) -> OCULTAR WIDGET
+                    // Animación de salida
                     if (musicContainer.visibility == View.VISIBLE) {
                         musicContainer.animate().alpha(0f).setDuration(300).withEndAction {
                             musicContainer.visibility = View.GONE
@@ -240,13 +261,23 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         ivMic = findViewById(R.id.ivMic)
         ivClearText = findViewById(R.id.ivClearText)
 
-        // Musica
+        // --- Inicialización de Vistas de Música ---
         musicContainer = findViewById(R.id.musicContainer)
         tvMusicTitle = findViewById(R.id.tvMusicTitle)
         tvMusicArtist = findViewById(R.id.tvMusicArtist)
+        btnToggleMusicSize = findViewById(R.id.btnToggleMusicSize)
+
+        // Controles Grandes
+        controlsLayout = findViewById(R.id.controlsLayout)
         btnPrev = findViewById(R.id.btnPrev)
         btnPlayPause = findViewById(R.id.btnPlayPause)
         btnNext = findViewById(R.id.btnNext)
+
+        // Controles Mini
+        miniControlsLayout = findViewById(R.id.miniControlsLayout)
+        btnPrevMini = findViewById(R.id.btnPrevMini)
+        btnPlayPauseMini = findViewById(R.id.btnPlayPauseMini)
+        btnNextMini = findViewById(R.id.btnNextMini)
     }
 
     private fun setupRecyclerView() {
@@ -270,10 +301,57 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         ivClearText.setOnClickListener { etSearchTop.text.clear() }
         ivMic.setOnClickListener { startSpeechToText() }
 
-        // LISTENERS DE MUSICA (Mandan señal al Service)
+        // --- LISTENERS DE MUSICA ---
+
+        // 1. Controles Grandes
         btnPrev.setOnClickListener { sendMusicCommand("prev") }
         btnNext.setOnClickListener { sendMusicCommand("next") }
         btnPlayPause.setOnClickListener { sendMusicCommand("play_pause") }
+
+        // 2. Controles Mini (Hacen lo mismo)
+        btnPrevMini.setOnClickListener { sendMusicCommand("prev") }
+        btnNextMini.setOnClickListener { sendMusicCommand("next") }
+        btnPlayPauseMini.setOnClickListener { sendMusicCommand("play_pause") }
+
+        // 3. Botón de Retraer/Expandir
+        btnToggleMusicSize.setOnClickListener {
+            isMusicCollapsed = !isMusicCollapsed
+            updateMusicUIState()
+        }
+    }
+
+    // Función que decide qué mostrar según si está retraído o expandido
+    private fun updateMusicUIState() {
+        if (isMusicCollapsed) {
+            // --- MODO RETRAÍDO (COMPACTO) ---
+            tvMusicArtist.visibility = View.GONE     // Ocultar Artista
+            controlsLayout.visibility = View.GONE    // Ocultar Controles Grandes
+
+            miniControlsLayout.visibility = View.VISIBLE // MOSTRAR Controles Mini
+
+            // Texto combinado y corriendo (Marquee)
+            val combinedText = "$currentSongTitle - $currentSongArtist   "
+            tvMusicTitle.text = combinedText
+            tvMusicTitle.isSelected = true
+
+            // Flecha hacia abajo
+            btnToggleMusicSize.setImageResource(android.R.drawable.arrow_down_float)
+
+        } else {
+            // --- MODO EXPANDIDO (NORMAL) ---
+            tvMusicArtist.visibility = View.VISIBLE  // Mostrar Artista
+            controlsLayout.visibility = View.VISIBLE // MOSTRAR Controles Grandes
+
+            miniControlsLayout.visibility = View.GONE // Ocultar Controles Mini
+
+            // Texto normal
+            tvMusicTitle.text = currentSongTitle
+            tvMusicArtist.text = currentSongArtist
+            tvMusicTitle.isSelected = false
+
+            // Flecha hacia arriba
+            btnToggleMusicSize.setImageResource(android.R.drawable.arrow_up_float)
+        }
     }
 
     private fun sendMusicCommand(command: String) {
@@ -547,12 +625,10 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             if (!isSearchViewVisible) toggleSearchView(true)
         }
 
-        // IZQUIERDA = CAMARA
         private fun onSwipeLeft() {
             openCamera()
         }
 
-        // DERECHA = TELEFONO
         private fun onSwipeRight() {
             openPhoneApp()
         }
