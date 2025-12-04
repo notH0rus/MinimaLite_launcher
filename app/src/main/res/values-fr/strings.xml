@@ -1,12 +1,16 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MinimaLite</string>
     <string name="uninstall">Désinstaller</string>
     <string name="information">Informations</string>
     <string name="uninstall_icon_description">Icône de désinstallation</string>
-    <string name="info_icon_description">Icône d\'informations sur l\'application</string>
+    <string name="info_icon_description">Icône d\'infos sur l\'appli</string>
     <string name="back">Retour</string>
-    <string name="back_icon_description">Icône de retour</string>
-    <string name="home_search_hint">Rechercher:</string>
-    <string name="search_apps_hint">Rechercher des applis...</string>
+    <string name="back_icon_description">Icône retour</string>
+    <string name="seleccionar_fondo">Choisir un fond d\'écran</string>
+    <string name="home_search_hint">Rechercher :</string>
+    <string name="search_apps_hint">Rechercher des applis…</string>
+    <string name="select_from_gallery">Sélectionner dans la galerie</string>
+    <string name="activate_voice_search">Activer la recherche vocale</string>
+    <string name="msg_enable_notification_access">Veuillez activer l\'accès aux notifications pour afficher la musique</string>
+    <string name="clear_search_text">Effacer le texte</string>
 </resources>

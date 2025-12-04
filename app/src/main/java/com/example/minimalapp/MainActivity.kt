@@ -24,6 +24,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -47,6 +48,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.*
+import kotlin.math.abs
 
 @Suppress("DEPRECATION")
 class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPickerFragment.WallpaperSelectionListener, RecognitionListener {
@@ -62,16 +64,26 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private lateinit var ivMic: ImageButton
     private lateinit var ivClearText: ImageButton
 
-    // Datos y Logica
+    // Vistas Musica
+    private lateinit var musicContainer: LinearLayout
+    private lateinit var tvMusicTitle: TextView
+    private lateinit var tvMusicArtist: TextView
+    private lateinit var btnPrev: ImageButton
+    private lateinit var btnPlayPause: ImageButton
+    private lateinit var btnNext: ImageButton
+
+    // Datos
     private lateinit var appsAdapter: AppsAdapter
     private var allApps = listOf<AppInfo>()
     private var isSearchViewVisible = false
     private var isReturningFromAppAction = false
+    private var hasAskedForPermission = false
 
-    // Componentes de Android
+    // Componentes
     private lateinit var onBackPressedCallback: OnBackPressedCallback
     private lateinit var gestureDetector: GestureDetector
     private lateinit var refreshReceiver: BroadcastReceiver
+    private lateinit var musicReceiver: BroadcastReceiver
     private lateinit var galleryLauncher: ActivityResultLauncher<Intent>
     private var speechRecognizer: SpeechRecognizer? = null
     private lateinit var requestPermissionLauncher: ActivityResultLauncher<String>
@@ -96,10 +108,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private fun setupEdgeToEdge() {
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
-
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
@@ -116,11 +126,30 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         if (isSearchViewVisible) {
             toggleSearchView(false)
         }
+        if (!hasNotificationPermission() && !hasAskedForPermission) {
+            askForNotificationPermission()
+        }
+    }
+
+    private fun hasNotificationPermission(): Boolean {
+        val enabledListeners = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+        return enabledListeners != null && enabledListeners.contains(packageName)
+    }
+
+    private fun askForNotificationPermission() {
+        hasAskedForPermission = true
+        val message = try { getString(R.string.msg_enable_notification_access) } catch(e: Exception) { "Habilita notificaciones para controlar la música" }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        try {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } catch (e: Exception) {}
     }
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onStart() {
         super.onStart()
+
+        // Receiver APPS
         refreshReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == AppUpdateReceiver.ACTION_REFRESH_APPS) {
@@ -128,18 +157,63 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
                 }
             }
         }
-        val intentFilter = IntentFilter(AppUpdateReceiver.ACTION_REFRESH_APPS)
+
+        // Receiver MUSICA (Actualiza Titulo y Boton Play/Pause)
+        musicReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                val hasData = intent?.getBooleanExtra("hasData", false) ?: false
+                val isPlaying = intent?.getBooleanExtra("isPlaying", false) ?: false
+
+                // 1. Actualizar icono play/pause SIEMPRE
+                if (isPlaying) {
+                    btnPlayPause.setImageResource(android.R.drawable.ic_media_pause)
+                } else {
+                    btnPlayPause.setImageResource(android.R.drawable.ic_media_play)
+                }
+
+                // 2. Mostrar u Ocultar widget
+                if (hasData) {
+                    val title = intent?.getStringExtra("title") ?: ""
+                    val artist = intent?.getStringExtra("artist") ?: ""
+
+                    tvMusicTitle.text = title
+                    tvMusicArtist.text = artist
+
+                    // Mostrar si estaba oculto
+                    if (musicContainer.visibility != View.VISIBLE) {
+                        musicContainer.alpha = 0f
+                        musicContainer.visibility = View.VISIBLE
+                        musicContainer.animate().alpha(1f).setDuration(300).start()
+                    }
+                } else {
+                    // 3. SI NO HAY DATOS (App cerrada o detenida) -> OCULTAR WIDGET
+                    if (musicContainer.visibility == View.VISIBLE) {
+                        musicContainer.animate().alpha(0f).setDuration(300).withEndAction {
+                            musicContainer.visibility = View.GONE
+                        }.start()
+                    }
+                }
+            }
+        }
+
+        val appFilter = IntentFilter(AppUpdateReceiver.ACTION_REFRESH_APPS)
+        val musicFilter = IntentFilter("com.example.minimalapp.MUSIC_UPDATE")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(refreshReceiver, intentFilter, RECEIVER_NOT_EXPORTED)
+            registerReceiver(refreshReceiver, appFilter, RECEIVER_NOT_EXPORTED)
+            registerReceiver(musicReceiver, musicFilter, RECEIVER_EXPORTED)
         } else {
-            registerReceiver(refreshReceiver, intentFilter)
+            registerReceiver(refreshReceiver, appFilter)
+            registerReceiver(musicReceiver, musicFilter)
         }
     }
 
     override fun onStop() {
         super.onStop()
-        unregisterReceiver(refreshReceiver)
+        try {
+            unregisterReceiver(refreshReceiver)
+            unregisterReceiver(musicReceiver)
+        } catch (e: Exception) {}
     }
 
     override fun onDestroy() {
@@ -150,9 +224,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private fun initGalleryLauncher() {
         galleryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
-                result.data?.data?.let { imageUri ->
-                    setWallpaperFromUri(imageUri)
-                }
+                result.data?.data?.let { setWallpaperFromUri(it) }
             }
         }
     }
@@ -167,6 +239,14 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         searchBarTopContainer = findViewById(R.id.search_bar_top_container)
         ivMic = findViewById(R.id.ivMic)
         ivClearText = findViewById(R.id.ivClearText)
+
+        // Musica
+        musicContainer = findViewById(R.id.musicContainer)
+        tvMusicTitle = findViewById(R.id.tvMusicTitle)
+        tvMusicArtist = findViewById(R.id.tvMusicArtist)
+        btnPrev = findViewById(R.id.btnPrev)
+        btnPlayPause = findViewById(R.id.btnPlayPause)
+        btnNext = findViewById(R.id.btnNext)
     }
 
     private fun setupRecyclerView() {
@@ -176,34 +256,30 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     }
 
     private fun setupListeners() {
-        etSearchHome.setOnClickListener {
-            toggleSearchView(true)
-        }
+        etSearchHome.setOnClickListener { toggleSearchView(true) }
 
         etSearchTop.addTextChangedListener { text ->
-
-            if (text.isNullOrEmpty()) {
-                ivClearText.visibility = View.GONE
-            } else {
-                ivClearText.visibility = View.VISIBLE
-            }
-
+            ivClearText.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
             val query = text.toString()
             appsAdapter.filter(query) { filteredList ->
                 if (filteredList.size == 1 && query.isNotEmpty()) {
-                    val appToLaunch = filteredList.first()
-                    launchApp(appToLaunch)
+                    launchApp(filteredList.first())
                 }
             }
         }
+        ivClearText.setOnClickListener { etSearchTop.text.clear() }
+        ivMic.setOnClickListener { startSpeechToText() }
 
-        ivClearText.setOnClickListener {
-            etSearchTop.text.clear()
-        }
+        // LISTENERS DE MUSICA (Mandan señal al Service)
+        btnPrev.setOnClickListener { sendMusicCommand("prev") }
+        btnNext.setOnClickListener { sendMusicCommand("next") }
+        btnPlayPause.setOnClickListener { sendMusicCommand("play_pause") }
+    }
 
-        ivMic.setOnClickListener {
-            startSpeechToText()
-        }
+    private fun sendMusicCommand(command: String) {
+        val intent = Intent("com.example.minimalapp.ACTION_CMD")
+        intent.putExtra("command", command)
+        sendBroadcast(intent)
     }
 
     private fun setupOnBackPressedHandler() {
@@ -215,7 +291,6 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
                     } else {
-                        @Suppress("DEPRECATION")
                         overridePendingTransition(0, 0)
                     }
                 }
@@ -227,18 +302,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
     private fun setupWindowInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { _, windowInsets ->
             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-
-            rview.updatePadding(
-                bottom = insets.bottom,
-                left = insets.left,
-                right = insets.right
-            )
-
-            searchBarTopContainer.updatePadding(
-                top = insets.top,
-                left = insets.left,
-                right = insets.right
-            )
+            rview.updatePadding(bottom = insets.bottom, left = insets.left, right = insets.right)
+            searchBarTopContainer.updatePadding(top = insets.top, left = insets.left, right = insets.right)
             tvHour.updatePadding(top = insets.top + 150)
             windowInsets
         }
@@ -277,9 +342,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
 
     private fun toggleSearchView(show: Boolean) {
         if (isSearchViewVisible == show) return
-        if (!show) {
-            appsAdapter.collapseExpandedItem()
-        }
+        if (!show) appsAdapter.collapseExpandedItem()
         isSearchViewVisible = show
         val animationDuration = 200L
 
@@ -287,35 +350,29 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             etSearchHome.animate().alpha(0f).setDuration(animationDuration).withEndAction { etSearchHome.visibility = View.GONE }.start()
             tvHour.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvHour.visibility = View.GONE }.start()
             tvDate.animate().alpha(0f).setDuration(animationDuration).withEndAction { tvDate.visibility = View.GONE }.start()
-
+            if (musicContainer.visibility == View.VISIBLE) {
+                musicContainer.animate().alpha(0f).setDuration(animationDuration).withEndAction { musicContainer.visibility = View.GONE }.start()
+            }
             scrimView.alpha = 0f
             scrimView.visibility = View.VISIBLE
             scrimView.animate().alpha(1f).setDuration(animationDuration).start()
-
             searchBarTopContainer.alpha = 0f
             searchBarTopContainer.visibility = View.VISIBLE
             searchBarTopContainer.animate().alpha(1f).setDuration(animationDuration).start()
-
             rview.alpha = 0f
             rview.visibility = View.VISIBLE
             rview.animate().alpha(1f).setDuration(animationDuration).start()
-
             rview.scrollToPosition(0)
             etSearchTop.requestFocus()
             showKeyboard(etSearchTop)
         } else {
             hideKeyboard(etSearchTop)
-
-            scrimView.animate().alpha(0f).setDuration(animationDuration).withEndAction {
-                scrimView.visibility = View.GONE
-            }.start()
-
+            scrimView.animate().alpha(0f).setDuration(animationDuration).withEndAction { scrimView.visibility = View.GONE }.start()
             searchBarTopContainer.animate().alpha(0f).setDuration(animationDuration).withEndAction {
                 searchBarTopContainer.visibility = View.GONE
                 etSearchTop.text.clear()
             }.start()
             rview.animate().alpha(0f).setDuration(animationDuration).withEndAction { rview.visibility = View.GONE }.start()
-
             etSearchHome.alpha = 0f
             tvHour.alpha = 0f
             tvDate.alpha = 0f
@@ -347,24 +404,17 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
 
     private fun launchApp(app: AppInfo) {
         val intent = packageManager.getLaunchIntentForPackage(app.packageName)
-        intent?.let {
-            startActivity(it)
-            toggleSearchView(false)
-        }
+        intent?.let { startActivity(it); toggleSearchView(false) }
     }
 
     private fun openCamera() {
         val intent = Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-        if (intent.resolveActivity(packageManager) != null) {
-            startActivity(intent)
-        }
+        if (intent.resolveActivity(packageManager) != null) startActivity(intent)
     }
 
     private fun openPhoneApp() {
         val intent = Intent(Intent.ACTION_DIAL)
-        if (intent.resolveActivity(packageManager) != null) {
-            startActivity(intent)
-        }
+        if (intent.resolveActivity(packageManager) != null) startActivity(intent)
     }
 
     private fun showKeyboard(view: View) {
@@ -393,9 +443,7 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         startActivity(intent)
     }
 
-    override fun onAppClicked(app: AppInfo) {
-        launchApp(app)
-    }
+    override fun onAppClicked(app: AppInfo) { launchApp(app) }
 
     override fun onWallpaperSelected(wallpaperResId: Int) {
         val wallpaperManager = WallpaperManager.getInstance(this)
@@ -403,13 +451,9 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             try {
                 val bitmap = BitmapFactory.decodeResource(resources, wallpaperResId)
                 wallpaperManager.setBitmap(bitmap)
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, "Fondo de pantalla actualizado", Toast.LENGTH_SHORT).show()
-                }
+                withContext(Dispatchers.Main) { Toast.makeText(this@MainActivity, "Fondo actualizado", Toast.LENGTH_SHORT).show() }
             } catch (_: IOException) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, "Error al cambiar el fondo", Toast.LENGTH_SHORT).show()
-                }
+                withContext(Dispatchers.Main) { Toast.makeText(this@MainActivity, "Error", Toast.LENGTH_SHORT).show() }
             }
         }
     }
@@ -426,13 +470,9 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
                 val inputStream = contentResolver.openInputStream(imageUri)
                 val bitmap = BitmapFactory.decodeStream(inputStream)
                 wallpaperManager.setBitmap(bitmap)
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, "Fondo de pantalla actualizado", Toast.LENGTH_SHORT).show()
-                }
+                withContext(Dispatchers.Main) { Toast.makeText(this@MainActivity, "Fondo actualizado", Toast.LENGTH_SHORT).show() }
             } catch (_: IOException) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, "Error al establecer el fondo", Toast.LENGTH_SHORT).show()
-                }
+                withContext(Dispatchers.Main) { Toast.makeText(this@MainActivity, "Error", Toast.LENGTH_SHORT).show() }
             }
         }
     }
@@ -444,13 +484,8 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
 
     private fun setupSpeechRecognition() {
         requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean ->
-            if (isGranted) {
-                startSpeechToText()
-            } else {
-                Toast.makeText(this, "El permiso para usar el micrófono es necesario", Toast.LENGTH_SHORT).show()
-            }
+            if (isGranted) startSpeechToText() else Toast.makeText(this, "Permiso requerido", Toast.LENGTH_SHORT).show()
         }
-
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
         speechRecognizer?.setRecognitionListener(this)
     }
@@ -466,32 +501,20 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
         }
     }
 
-    override fun onReadyForSpeech(params: Bundle?) {
-    }
-
+    override fun onReadyForSpeech(params: Bundle?) {}
     override fun onBeginningOfSpeech() {}
-
     override fun onRmsChanged(rmsdB: Float) {}
-
     override fun onBufferReceived(buffer: ByteArray?) {}
-
-    override fun onEndOfSpeech() {
-    }
-
-    override fun onError(error: Int) {
-    }
-
+    override fun onEndOfSpeech() {}
+    override fun onError(error: Int) {}
     override fun onResults(results: Bundle?) {
         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-        if (matches != null && matches.isNotEmpty()) {
-            etSearchTop.setText(matches[0])
-        }
+        if (matches != null && matches.isNotEmpty()) etSearchTop.setText(matches[0])
     }
-
     override fun onPartialResults(partialResults: Bundle?) {}
-
     override fun onEvent(eventType: Int, params: Bundle?) {}
 
+    // --- GESTOS ORIGINALES (RESTAURADOS) ---
     private inner class MyGestureListener : GestureDetector.SimpleOnGestureListener() {
         private val swipeThreshold = 100
         private val swipeVelocityThreshold = 100
@@ -500,13 +523,13 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             if (e1 == null) return false
             val diffX = e2.x - e1.x
             val diffY = e2.y - e1.y
-            if (kotlin.math.abs(diffX) > kotlin.math.abs(diffY)) {
-                if (kotlin.math.abs(diffX) > swipeThreshold && kotlin.math.abs(velocityX) > swipeVelocityThreshold) {
+            if (abs(diffX) > abs(diffY)) {
+                if (abs(diffX) > swipeThreshold && abs(velocityX) > swipeVelocityThreshold) {
                     if (diffX > 0) onSwipeRight() else onSwipeLeft()
                     return true
                 }
             } else {
-                if (kotlin.math.abs(diffY) > swipeThreshold && kotlin.math.abs(velocityY) > swipeVelocityThreshold) {
+                if (abs(diffY) > swipeThreshold && abs(velocityY) > swipeVelocityThreshold) {
                     if (diffY < 0) onSwipeDown()
                     return true
                 }
@@ -524,10 +547,12 @@ class MainActivity : AppCompatActivity(), AppItemActionListener, WallpaperPicker
             if (!isSearchViewVisible) toggleSearchView(true)
         }
 
+        // IZQUIERDA = CAMARA
         private fun onSwipeLeft() {
             openCamera()
         }
 
+        // DERECHA = TELEFONO
         private fun onSwipeRight() {
             openPhoneApp()
         }

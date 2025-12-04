@@ -1,16 +1,17 @@
 <resources>
     <string name="app_name">MinimaLite</string>
-    <string name="uninstall">Uninstall</string>
-    <string name="information">Information</string>
+    <string name="uninstall">Desinstalar</string>
+    <string name="information">Información</string>
     <string name="uninstall_icon_description">Icono de desinstalar</string>
     <string name="info_icon_description">Icono de información de la aplicación</string>
-    <string name="back">Back</string>
+    <string name="back">Atrás</string>
     <string name="back_icon_description">Icono de volver</string>
     <string name="seleccionar_fondo">Seleccionar Fondo</string>
     <string name="lunes_25_dic">Lunes 25 Dic</string>
-    <string name="home_search_hint">Search:</string>
-    <string name="search_apps_hint">Search apps…</string>
+    <string name="home_search_hint">Buscar:</string>
+    <string name="search_apps_hint">Buscar apps…</string>
     <string name="select_from_gallery">Seleccionar de la galería</string>
-    <string name="activate_voice_search" />
-    <string name="clear_search_text" />
+    <string name="activate_voice_search">Activar búsqueda por voz</string>
+    <string name="msg_enable_notification_access">Habilita el acceso a notificaciones para ver la música</string>
+    <string name="clear_search_text">Borrar texto</string>
 </resources>
